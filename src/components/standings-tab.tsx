@@ -19,6 +19,7 @@ interface StandingsTabProps {
   qualifiers: QualifierRecord[];
   captureRef: React.RefObject<StandingsCaptureRef | null>;
   getParticipantName: (id: number) => string;
+  qualifiersPerPool?: number | null;
 }
 
 export function StandingsTab({
@@ -31,6 +32,7 @@ export function StandingsTab({
   qualifiers,
   captureRef,
   getParticipantName,
+  qualifiersPerPool,
 }: StandingsTabProps) {
   const shareHeader = (
     <View style={s.shareHeader}>
@@ -113,6 +115,7 @@ export function StandingsTab({
           <View key={pool.id} style={s.poolSection}>
             <Text style={s.poolTitle}>{pool.name}</Text>
             <StandingsTable
+              cutAfter={isLocked ? undefined : qualifiersPerPool ?? undefined}
               label={`${pool.name} standings`}
               rows={rows.map((row) => ({
                 ...row,

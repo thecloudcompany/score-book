@@ -173,4 +173,8 @@ export const s = StyleSheet.create({
     lineHeight: 22,
     color: Colors.textSecondary,
   },
+  firstBadge: { width: 22, height: 22, borderRadius: 4, backgroundColor: '#E9A825', alignItems: 'center', justifyContent: 'center' },
+  firstText: { fontFamily: Font.bold, fontSize: 13, color: '#FFFFFF' },
+  leaderName: { fontFamily: Font.bold, color: '#111318' },
+  cutRow: { borderBottomWidth: 1, borderBottomColor: '#868B97', borderStyle: 'dashed' },
 });

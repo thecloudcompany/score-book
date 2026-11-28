@@ -19,7 +19,8 @@ import { startingRoundLabel } from '@/lib/pool-rules';
 import { SPORT_LABELS } from '@/lib/tournament-labels';
 import { isByeMatch } from '@/lib/knockout-standings';
 import { getTournament, getParticipants, updateParticipantName, getTournamentMaxScore } from '@/lib/db-operations';
-import { addLateParticipant, lateAdditionsOpen, lockKnockout, previewKnockout } from '@/lib/pool-operations';
+import { addLateParticipant, lateAdditionsOpen, lockKnockout, previewKnockout, startPools } from '@/lib/pool-operations';
+import { useTournaments } from '@/hooks/use-tournaments';
 import { randomSeed } from '@/lib/rng';
 import { useMatches } from '@/hooks/use-matches';
 import { useStandings } from '@/hooks/use-standings';
@@ -28,6 +29,10 @@ import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';
 import { pickleballSport } from '@/lib/sports/pickleball';
 import { Colors, Font, Spacing } from '@/constants/theme';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { FinishedCard } from '@/components/finished-card';
+import { calculateKnockoutStandings } from '@/lib/knockout-standings';
+import { advancementForGroups } from '@/lib/pool-rules';
 import type { Tournament, Sport, MatchFormat, Match } from '@/types';
 
 type TabType = 'matches' | 'table' | 'players';
@@ -82,6 +87,15 @@ export default function TournamentDetailScreen() {
     tournamentId,
     tournament?.sport ?? 'badminton'
   );
+  const { createTournament } = useTournaments();
+
+  // The screen stays awake while any match is Live, so the phone does not lock between rallies.
+  const hasLive = matches.some((m) => m.status === 'in_progress');
+  useEffect(() => {
+    if (!hasLive) return;
+    activateKeepAwakeAsync('live-match').catch(() => {});
+    return () => { deactivateKeepAwake('live-match').catch(() => {}); };
+  }, [hasLive]);
 
   const maxScore = useMemo(
     () => (tournament ? getTournamentMaxScore(tournamentId, tournament.sport) : 21),
@@ -204,8 +218,13 @@ export default function TournamentDetailScreen() {
       });
       updateScore(scoreMatch.id, unitNumber, scoreA, scoreB);
       refreshStandings();
+      // The last save finishes the tournament: open the table, winner on top.
+      if (getTournament(tournamentId)?.status === 'completed') {
+        setActiveTab('table');
+        setTournament(getTournament(tournamentId));
+      }
     },
-    [scoreMatch, units, tournament?.sport, updateScore, refreshStandings]
+    [scoreMatch, units, tournament?.sport, updateScore, refreshStandings, tournamentId]
   );
 
   const handleUndo = useCallback(() => {
@@ -266,6 +285,43 @@ export default function TournamentDetailScreen() {
       setSharing(false);
     }
   }, [tournament]);
+
+  // The champion: the knockout final, or the sole leader of a round robin.
+  const championId = (() => {
+    if (!tournament || tournament.status !== 'completed') return null;
+    if (poolViews.length > 0 || tournament.type === 'knockout') {
+      const ko = poolViews.length > 0 ? matches.filter((m) => m.poolId == null) : matches;
+      return calculateKnockoutStandings(fullParticipants, ko).champion;
+    }
+    const top = standings[0];
+    return top && top.tiedWith.length === 0 ? top.participantId : null;
+  })();
+
+  const handlePlayAgain = useCallback(() => {
+    if (!tournament) return;
+    const first = matches[0] as any;
+    const format: Record<string, number> = first && 'gamePoint' in first
+      ? { gamePoint: first.gamePoint, bestOfGames: first.bestOfGames }
+      : { setsToWin: first?.setsToWin ?? 1, gamesToWinPerSet: first?.gamesToWinPerSet ?? 6 };
+    const names = fullParticipants.map((p) => p.name);
+    const groups = tournament.poolCount != null;
+    try {
+      const next = createTournament(
+        tournament.name,
+        tournament.sport,
+        groups ? 'round_robin' : tournament.type,
+        names,
+        format,
+        tournament.type === 'knockout' && !groups ? { method: 'random' } : undefined
+      );
+      if (groups) {
+        startPools(next.id, advancementForGroups(names.length, tournament.poolCount ?? 2, tournament.startingSlots));
+      }
+      router.replace(`/tournament/${next.id}`);
+    } catch (e) {
+      setShareError(e instanceof Error ? e.message : 'Could not start a new tournament');
+    }
+  }, [tournament, matches, fullParticipants, createTournament, router]);
 
   const nextStep = tournament
     ? nextStepFor({
@@ -332,6 +388,14 @@ export default function TournamentDetailScreen() {
     if (activeTab === 'table') {
       return (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollPad}>
+          {championId != null && (
+            <FinishedCard
+              winner={getParticipantName(championId)}
+              sharing={sharing}
+              onShare={handleShare}
+              onPlayAgain={handlePlayAgain}
+            />
+          )}
           <StandingsTab
             tournamentType={tournament.type ?? 'round_robin'}
             tournamentName={tournament.name}
@@ -342,8 +406,9 @@ export default function TournamentDetailScreen() {
             qualifiers={qualifiers}
             captureRef={standingsRef}
             getParticipantName={getParticipantName}
+            qualifiersPerPool={tournament.qualifiersPerPool}
           />
-          {(standings.length > 0 || poolViews.length > 0) && (
+          {championId == null && (standings.length > 0 || poolViews.length > 0) && (
             <TouchableOpacity style={styles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Share table">
               <Text style={styles.shareBtnText}>{sharing ? 'Preparing…' : 'Share table as image'}</Text>
             </TouchableOpacity>
