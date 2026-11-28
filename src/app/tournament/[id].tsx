@@ -72,6 +72,8 @@ export default function TournamentDetailScreen() {
   const [participantsVersion, setParticipantsVersion] = useState(0);
   const [shareError, setShareError] = useState('');
   const [sharing, setSharing] = useState(false);
+  // True only while the share image is being captured, so the name header appears in it alone.
+  const [captureHeader, setCaptureHeader] = useState(false);
   const sharingRef = useRef(false);
   const standingsRef = useRef<StandingsCaptureRef | null>(null);
 
@@ -249,11 +251,14 @@ export default function TournamentDetailScreen() {
     sharingRef.current = true;
     setSharing(true);
     setShareError('');
+    setCaptureHeader(true);
     try {
       if (Platform.OS !== 'web' && !(await Sharing.isAvailableAsync())) {
         setShareError('Sharing is unavailable in this app build.');
         return;
       }
+      // Let the header render into the capture before the snapshot is taken.
+      await new Promise((done) => setTimeout(done, 150));
       const uri = await target.capture();
       const name = tournament.name;
 
@@ -283,6 +288,7 @@ export default function TournamentDetailScreen() {
     } finally {
       sharingRef.current = false;
       setSharing(false);
+      setCaptureHeader(false);
     }
   }, [tournament]);
 
@@ -353,11 +359,14 @@ export default function TournamentDetailScreen() {
   const isTennis = tournament.sport === 'tennis';
   const real = matches.filter((m) => !isByeMatch(m));
   const doneCount = real.filter((m) => m.status === 'completed').length;
+  // The name can already carry the sport ("Badminton · Nov 28"); don't say it twice.
+  const sportLabel = SPORT_LABELS[tournament.sport];
+  const sportInName = tournament.name.toLowerCase().includes(sportLabel.toLowerCase());
   const metaLine = [
-    SPORT_LABELS[tournament.sport],
+    sportInName ? null : sportLabel,
     `${maxScore} ${isTennis ? 'games' : 'points'}`,
     `${doneCount} of ${real.length} played`,
-  ].join(' · ');
+  ].filter(Boolean).join(' · ');
 
   // Once the last group match is saved, the knockout is the next step.
   const groupsDone = tournament.stage === 'pools' && poolMatches.length > 0 && poolMatches.every((m) => m.status === 'completed');
@@ -407,6 +416,7 @@ export default function TournamentDetailScreen() {
             captureRef={standingsRef}
             getParticipantName={getParticipantName}
             qualifiersPerPool={tournament.qualifiersPerPool}
+            showHeader={captureHeader}
           />
           {championId == null && (standings.length > 0 || poolViews.length > 0) && (
             <TouchableOpacity style={styles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Share table">

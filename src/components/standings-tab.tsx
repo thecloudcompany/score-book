@@ -20,6 +20,8 @@ interface StandingsTabProps {
   captureRef: React.RefObject<StandingsCaptureRef | null>;
   getParticipantName: (id: number) => string;
   qualifiersPerPool?: number | null;
+  // The name header is only part of the shared image, not of the on-screen table.
+  showHeader?: boolean;
 }
 
 export function StandingsTab({
@@ -33,13 +35,14 @@ export function StandingsTab({
   captureRef,
   getParticipantName,
   qualifiersPerPool,
+  showHeader = false,
 }: StandingsTabProps) {
-  const shareHeader = (
+  const shareHeader = showHeader ? (
     <View style={s.shareHeader}>
       <Text style={s.shareTitle}>{tournamentName}</Text>
       <Text style={s.shareSubtitle}>Standings</Text>
     </View>
-  );
+  ) : null;
 
   const renderKnockout = (knockoutMatches: Match[], knockoutParticipants: Participant[], compact = false) => {
     const knockoutStandings = calculateKnockoutStandings(knockoutParticipants, knockoutMatches);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { GroupFormatFields } from '@/components/group-format-fields';
 import {
   advancementForGroups,
@@ -8,13 +8,21 @@ import {
   type PoolAdvancement,
 } from '@/lib/pool-rules';
 import { s } from './pool-settings-section.styles';
-import type { Tournament } from '@/types';
+import type { Tournament, WildcardMetric } from '@/types';
 
 interface PoolSettingsSectionProps {
   tournament: Tournament;
   playerCount: number;
   onUpdateAdvancement: (patch: Omit<PoolAdvancement, 'poolCount'>) => string | null;
 }
+
+const SPARE_METRICS: { value: WildcardMetric; label: string }[] = [
+  { value: 'win_rate', label: 'Best win rate' },
+  { value: 'point_diff_per_match', label: 'Best points difference' },
+];
+
+const metricLabel = (metric: WildcardMetric) =>
+  SPARE_METRICS.find((m) => m.value === metric)?.label ?? 'Best win rate';
 
 export function PoolSettingsSection({
   tournament,
@@ -24,6 +32,9 @@ export function PoolSettingsSection({
   const [error, setError] = useState('');
   const groups = tournament.poolCount ?? 2;
   const settings = advancementForGroups(playerCount, groups, tournament.startingSlots);
+  const metric = tournament.wildcardMetric ?? 'win_rate';
+  // Places beyond one per group's qualifiers are filled by the best remaining players.
+  const spare = settings.startingSlots - groups * settings.qualifiersPerPool;
 
   const changeSlots = (slots: number) => {
     const next = advancementForGroups(playerCount, groups, slots);
@@ -33,6 +44,41 @@ export function PoolSettingsSection({
       wildcardMetric: tournament.wildcardMetric ?? next.wildcardMetric,
     }) ?? '');
   };
+
+  const changeMetric = (next: WildcardMetric) => {
+    setError(onUpdateAdvancement({
+      startingSlots: settings.startingSlots,
+      qualifiersPerPool: settings.qualifiersPerPool,
+      wildcardMetric: next,
+    }) ?? '');
+  };
+
+  const spareRow = (
+    <View style={s.field}>
+      <Text style={s.summaryLabel}>Spare places go to</Text>
+      {spare > 0 && tournament.stage !== 'knockout' ? (
+        <View style={s.chipRow} accessibilityRole="radiogroup" accessibilityLabel="Spare places go to">
+          {SPARE_METRICS.map((option) => {
+            const active = option.value === metric;
+            return (
+              <TouchableOpacity
+                key={option.value}
+                style={[s.chip, active && s.chipActive]}
+                onPress={() => changeMetric(option.value)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                aria-checked={active}
+              >
+                <Text style={[s.chipText, active && s.chipTextActive]}>{option.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : (
+        <Text style={s.summaryValue}>{spare > 0 ? metricLabel(metric) : 'None needed'}</Text>
+      )}
+    </View>
+  );
 
   if (tournament.stage === 'knockout') {
     const saved = {
@@ -44,6 +90,7 @@ export function PoolSettingsSection({
       <View style={s.body}>
         <Text style={s.path}>{knockoutPath(saved.startingSlots)}</Text>
         <Text style={s.suggested}>{advancementLabel(saved)}</Text>
+        {spareRow}
       </View>
     );
   }
@@ -56,6 +103,7 @@ export function PoolSettingsSection({
         startingSlots={settings.startingSlots}
         onSlotsChange={changeSlots}
       />
+      {spareRow}
       {error !== '' && <Text style={s.error}>{error}</Text>}
     </View>
   );
