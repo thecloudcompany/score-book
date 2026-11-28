@@ -40,7 +40,7 @@ export function GroupsFinishedStrip({ roundLabel, step }: GroupsFinishedStripPro
         )}
         {primary && (
           <PressableScale style={styles.primary} onPress={() => run(primary)} accessibilityRole="button" accessibilityLabel={primary.label}>
-            <Text style={styles.primaryText}>{pairs ? 'Confirm' : primary.label}</Text>
+            <Text style={styles.primaryText}>{pairs ? 'Confirm' : 'Draw'}</Text>
           </PressableScale>
         )}
       </View>
@@ -59,7 +59,7 @@ export function GroupsFinishedStrip({ roundLabel, step }: GroupsFinishedStripPro
 
 const styles = StyleSheet.create({
   wrap: {
-    marginHorizontal: Spacing.lg, marginTop: Spacing.md, padding: Spacing.md, borderRadius: Radius.lg,
+    marginHorizontal: Spacing.lg, marginTop: Spacing.md, marginBottom: Spacing.md, padding: Spacing.md, borderRadius: Radius.lg,
     borderWidth: 1, borderColor: Colors.primary, backgroundColor: Colors.bgElevated, gap: Spacing.sm,
   },
   title: { fontFamily: Font.bold, fontSize: 15, color: Colors.text },
