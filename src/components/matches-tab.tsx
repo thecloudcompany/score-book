@@ -89,7 +89,8 @@ export function MatchesTab({
   const poolName = (poolId: number | null | undefined) => pools.find((p) => p.id === poolId)?.name ?? null;
   const metaOf = (match: Match): string | null => {
     if (match.poolId != null) return poolName(match.poolId);
-    if (tournamentType === 'knockout' || match.round) return getRoundName(match.round || 1, totalRounds);
+    // Round numbers only mean something in a bracket; round robin rows default to round 1.
+    if (tournamentType === 'knockout' || pools.length > 0) return getRoundName(match.round || 1, totalRounds);
     return null;
   };
 
