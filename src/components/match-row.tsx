@@ -1,81 +1,109 @@
-import { View, Text } from 'react-native';
-import { ChevronRight, Lock, Check } from 'lucide-react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Colors } from '@/constants/theme';
 import { s } from './match-row.styles';
-import type { Match, MatchStatus } from '@/types';
+import type { Match } from '@/types';
 
-interface MatchRowProps {
+// Players are shown as two stacked names so the pairing reads like a scoreboard.
+interface RowBase {
   match: Match;
-  playerADisplay: string;
-  playerBDisplay: string;
-  isBye: boolean;
-  isLocked: boolean;
-  lockedNote?: string;
-  preview: string | null;
+  nameA: string;
+  nameB: string;
+  meta?: string | null;
   onPress: (matchId: number) => void;
 }
 
-const STATUS_LABEL: Record<MatchStatus, string> = {
-  upcoming: 'Not started',
-  in_progress: 'In progress',
-  completed: 'Done',
-};
-
-export function MatchRow({
-  match,
-  playerADisplay,
-  playerBDisplay,
-  isBye,
-  isLocked,
-  lockedNote = 'Winner already advanced',
-  preview,
-  onPress,
-}: MatchRowProps) {
-  const isTBD =
-    !isBye && (match.participantAId == null || match.participantBId == null);
-  const isNonInteractive = isBye || isLocked || isTBD;
-  const note = isLocked && !preview ? lockedNote : isTBD ? 'Awaiting winners' : null;
-  const live = match.status === 'in_progress';
-  const done = match.status === 'completed';
-
+export function LiveRow({ match, nameA, nameB, meta, onPress }: RowBase) {
+  const court = (match as Match & { court?: number | null }).court;
   return (
-    <PressableScale
-      style={[s.row, live && s.rowInProgress, isBye && s.rowBye]}
-      onPress={() => !isNonInteractive && onPress(match.id)}
-      haptic={!isNonInteractive}
-      scaleTo={isNonInteractive ? 1 : 0.98}
-      disabled={isNonInteractive}
+    <TouchableOpacity
+      style={s.liveRow}
+      onPress={() => onPress(match.id)}
+      activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel={`${playerADisplay} against ${playerBDisplay}, ${STATUS_LABEL[match.status]}${note ? `, ${note}` : ''}`}
-      accessibilityState={{ disabled: isNonInteractive }}
-      aria-disabled={isNonInteractive}
+      accessibilityLabel={`Live: ${nameA} against ${nameB}${court ? `, court ${court}` : ''}. Enter score`}
     >
-      <View style={[s.bar, live && s.barLive, done && s.barDone]} />
-      <View style={s.players}>
-        <Text style={s.name} numberOfLines={2}>{playerADisplay}</Text>
-        <View style={s.divider} />
-        <Text style={[s.name, (isBye || isTBD) && s.nameMuted]} numberOfLines={2}>
-          {playerBDisplay}
+      <View style={s.body}>
+        <Text style={s.flag}>{court ? `Live · Court ${court}` : 'Live'}</Text>
+        <Text style={s.names} numberOfLines={1}>
+          {nameA} <Text style={s.vs}>vs</Text> {nameB}
         </Text>
-        {note && (
-          <View style={s.noteRow}>
-            {isLocked && <Lock size={12} color={Colors.textMuted} />}
-            <Text style={s.note}>{note}</Text>
-          </View>
-        )}
+        {meta ? <Text style={s.meta} numberOfLines={1}>{meta}</Text> : null}
       </View>
-      <View style={s.side}>
-        {preview && <Text style={s.score}>{preview}</Text>}
-        {done && !isNonInteractive && <Check size={16} color={Colors.success} strokeWidth={3} />}
-        {!isNonInteractive && !done && (
-          <View style={s.cta}>
-            {live && <View style={s.liveDot} />}
-            <Text style={s.ctaText}>{live ? 'Continue' : 'Enter score'}</Text>
-            <ChevronRight size={14} color={Colors.primary} strokeWidth={2.6} />
-          </View>
-        )}
+      <ChevronRight size={20} color={Colors.textMuted} />
+    </TouchableOpacity>
+  );
+}
+
+interface ToPlayProps extends RowBase {
+  busy: boolean; // a player is already on a live match
+  waiting: boolean; // TBD: winners of earlier rounds not known yet
+  onGoLive: (match: Match) => void;
+}
+
+export function ToPlayRow({ match, nameA, nameB, meta, busy, waiting, onGoLive }: ToPlayProps) {
+  const disabled = busy || waiting;
+  const note = waiting ? 'Awaiting winners' : busy ? 'On court' : null;
+  return (
+    <View style={[s.row, disabled && s.rowDim]}>
+      <View style={s.body}>
+        <Text style={s.names} numberOfLines={1}>
+          {nameA} <Text style={s.vs}>vs</Text> {nameB}
+        </Text>
+        {meta || note ? (
+          <Text style={s.meta} numberOfLines={1}>
+            {[meta, note].filter(Boolean).join(' · ')}
+          </Text>
+        ) : null}
       </View>
-    </PressableScale>
+      {!disabled && (
+        <PressableScale
+          style={s.goLive}
+          onPress={() => onGoLive(match)}
+          accessibilityRole="button"
+          accessibilityLabel={`Go live: ${nameA} against ${nameB}`}
+        >
+          <Text style={s.goLiveText}>Go live</Text>
+        </PressableScale>
+      )}
+    </View>
+  );
+}
+
+interface PlayedProps extends RowBase {
+  scoresA: number[];
+  scoresB: number[];
+  winner: 'a' | 'b' | null;
+}
+
+// Scoreboard row: one line per player, one column per game. Winner in ink, loser greyed.
+export function PlayedRow({ match, nameA, nameB, meta, scoresA, scoresB, winner, onPress }: PlayedProps) {
+  const aWon = winner === 'a';
+  const bWon = winner === 'b';
+  return (
+    <TouchableOpacity
+      style={s.row}
+      onPress={() => onPress(match.id)}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={`${nameA} ${scoresA.join(' ')} against ${nameB} ${scoresB.join(' ')}. Tap to correct`}
+    >
+      <View style={s.body}>
+        <View style={s.scoreLine}>
+          <Text style={[s.scoreName, aWon ? s.won : s.lost]} numberOfLines={1}>{nameA}</Text>
+          <View style={s.scoreCols}>
+            {scoresA.map((v, i) => <Text key={i} style={[s.scoreNum, aWon ? s.won : s.lost]}>{v}</Text>)}
+          </View>
+        </View>
+        <View style={s.scoreLine}>
+          <Text style={[s.scoreName, bWon ? s.won : s.lost]} numberOfLines={1}>{nameB}</Text>
+          <View style={s.scoreCols}>
+            {scoresB.map((v, i) => <Text key={i} style={[s.scoreNum, bWon ? s.won : s.lost]}>{v}</Text>)}
+          </View>
+        </View>
+        {meta ? <Text style={s.meta} numberOfLines={1}>{meta}</Text> : null}
+      </View>
+    </TouchableOpacity>
   );
 }

@@ -1,157 +1,134 @@
-import { useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import Animated from 'react-native-reanimated';
-import { Plus, ChevronRight, Trophy } from 'lucide-react-native';
+import { Plus, ChevronRight } from 'lucide-react-native';
 import { useTournaments } from '@/hooks/use-tournaments';
 import { ContentContainer } from '@/components/content-container';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { PrimaryButton } from '@/components/ui/primary-button';
-import { SportIcon } from '@/components/ui/sport-icon';
-import { enterRise, enterFade } from '@/components/ui/motion';
-import { Font, Colors, Radius, Shadow, Spacing, Type, statusColor } from '@/constants/theme';
-import { SPORT_LABELS, playFormatLabel, statusLabel } from '@/lib/tournament-labels';
+import { SPORT_LABELS, playFormatLabel } from '@/lib/tournament-labels';
+import { tournamentProgress } from '@/lib/tournament-progress';
+import { Font, Colors, Radius, Spacing } from '@/constants/theme';
 import type { Tournament } from '@/types';
 
 const LIST_MAX_WIDTH = 720;
 
-function TournamentCard({ tournament, index, onPress }: { tournament: Tournament; index: number; onPress: () => void }) {
-  const status = statusLabel(tournament.status);
-  const color = statusColor(tournament.status);
+function InPlayRow({ tournament, onPress }: { tournament: Tournament; onPress: () => void }) {
+  const p = tournamentProgress(tournament.id, tournament.sport);
+  const pct = p.total > 0 ? Math.round((p.played / p.total) * 100) : 0;
   return (
-    <Animated.View entering={enterRise(index)}>
-      <PressableScale
-        style={[styles.card, Shadow.card]}
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`Open ${tournament.name}, ${status}`}
-      >
-        <SportIcon sport={tournament.sport} />
-        <View style={styles.cardBody}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{tournament.name}</Text>
-          <Text style={styles.cardMeta} numberOfLines={1}>
-            {SPORT_LABELS[tournament.sport]} · {playFormatLabel(tournament)}
-          </Text>
-          <View style={styles.statusRow}>
-            <View style={[styles.dot, { backgroundColor: color }]} />
-            <Text style={[styles.statusText, { color }]}>{status}</Text>
-          </View>
+    <PressableScale
+      style={styles.card}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${tournament.name}${p.live > 0 ? ', live' : ''}`}
+    >
+      <View style={styles.cardBody}>
+        <View style={styles.nameRow}>
+          <Text style={styles.name} numberOfLines={1}>{tournament.name}</Text>
+          {p.live > 0 && <Text style={styles.liveTag}>Live</Text>}
         </View>
-        <ChevronRight size={20} color={Colors.textMuted} />
-      </PressableScale>
-    </Animated.View>
+        <Text style={styles.meta} numberOfLines={1}>
+          {SPORT_LABELS[tournament.sport]} · {p.players} players · {p.played} of {p.total} played
+        </Text>
+        <View style={styles.bar}><View style={[styles.barFill, { width: `${pct}%` }]} /></View>
+      </View>
+      <ChevronRight size={20} color={Colors.textMuted} />
+    </PressableScale>
+  );
+}
+
+function FinishedRow({ tournament, onPress }: { tournament: Tournament; onPress: () => void }) {
+  const p = tournamentProgress(tournament.id, tournament.sport);
+  return (
+    <TouchableOpacity style={styles.finished} onPress={onPress} activeOpacity={0.6} accessibilityRole="button" accessibilityLabel={`Open ${tournament.name}`}>
+      <View style={styles.cardBody}>
+        <Text style={styles.name} numberOfLines={1}>{tournament.name}</Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {SPORT_LABELS[tournament.sport]} · {playFormatLabel(tournament)} · {p.players} players
+        </Text>
+      </View>
+      <ChevronRight size={20} color={Colors.textMuted} />
+    </TouchableOpacity>
   );
 }
 
 export default function TournamentListScreen() {
   const router = useRouter();
   const { tournaments, refresh } = useTournaments();
-  const count = tournaments.length;
-  const live = tournaments.filter((t) => t.status !== 'completed').length;
-  const headline = live > 0 ? live : count;
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  const inPlay = useMemo(() => tournaments.filter((t) => t.status !== 'completed'), [tournaments]);
+  const finished = useMemo(() => tournaments.filter((t) => t.status === 'completed'), [tournaments]);
   const handleCreate = useCallback(() => { router.push('/create'); }, [router]);
 
-  const sections = [
-    { title: 'In play', items: tournaments.filter((t) => t.status !== 'completed') },
-    { title: 'Finished', items: tournaments.filter((t) => t.status === 'completed') },
-  ];
-  let cardIndex = 0;
-
   return (
-    <View style={styles.root}>
-      <View style={styles.hero}>
-        <SafeAreaView edges={['top', 'left', 'right']}>
-          <ContentContainer maxWidth={LIST_MAX_WIDTH}>
-            <Animated.View entering={enterFade()} style={styles.heroInner}>
-              <View style={styles.heroRow}>
-                <Trophy size={18} color={Colors.gold} strokeWidth={2.2} />
-                <Text style={styles.brand}>Scorebook</Text>
-              </View>
-              {count === 0 ? (
-                <Text style={styles.heroTitle}>Your first tournament starts here</Text>
-              ) : (
-                <View style={styles.bigRow}>
-                  <Text style={styles.bigNumber}>{headline}</Text>
-                  <Text style={styles.bigLabel}>{`${headline === 1 ? 'tournament' : 'tournaments'}\n${live > 0 ? 'in play' : 'finished'}`}</Text>
-                </View>
-              )}
-              <Text style={styles.heroSub}>
-                {count === 0 ? 'Fixtures, scores and standings. Works offline.' : live > 0 ? `${count - live} finished` : 'All wrapped up. Start another any time.'}
-              </Text>
-            </Animated.View>
-          </ContentContainer>
-        </SafeAreaView>
-      </View>
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
+      <ContentContainer maxWidth={LIST_MAX_WIDTH} style={styles.fill}>
+        <View style={styles.header}>
+          <Text style={styles.brand}>Scorebook</Text>
+          <TouchableOpacity style={styles.addBtn} onPress={handleCreate} accessibilityRole="button" accessibilityLabel="New tournament" hitSlop={8}>
+            <Plus size={20} color={Colors.text} strokeWidth={2.2} />
+          </TouchableOpacity>
+        </View>
 
-      <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.sheet}>
-        {count === 0 ? (
+        {tournaments.length === 0 ? (
           <View style={styles.empty}>
-            <ContentContainer maxWidth={LIST_MAX_WIDTH}>
-              <Animated.View entering={enterRise(0)} style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>No tournaments yet</Text>
-                <Text style={styles.emptyBody}>Add your players and Scorebook builds every fixture, keeps each score and updates the table.</Text>
-                <PrimaryButton label="New tournament" onPress={handleCreate} icon={<Plus size={20} color="#fff" strokeWidth={2.6} />} />
-              </Animated.View>
-            </ContentContainer>
+            <Text style={styles.emptyTitle}>No tournaments yet</Text>
+            <Text style={styles.emptyBody}>Add the players and Scorebook makes the fixtures, keeps the scores and the table.</Text>
+            <TouchableOpacity style={styles.primary} onPress={handleCreate} accessibilityRole="button">
+              <Text style={styles.primaryText}>New tournament</Text>
+            </TouchableOpacity>
           </View>
         ) : (
-          <>
-            <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-              <ContentContainer maxWidth={LIST_MAX_WIDTH}>
-                {sections.map(({ title, items }) => items.length > 0 && (
-                  <View key={title}>
-                    <Text style={styles.listHeading}>{title}</Text>
-                    {items.map((t) => (
-                      <TournamentCard key={t.id} tournament={t} index={cardIndex++} onPress={() => router.push(`/tournament/${t.id}`)} />
-                    ))}
-                  </View>
-                ))}
-              </ContentContainer>
-            </ScrollView>
-            <Animated.View entering={enterFade(300)} style={styles.fabWrap} pointerEvents="box-none">
-              <ContentContainer maxWidth={LIST_MAX_WIDTH} style={styles.fabInner}>
-                <PrimaryButton label="New tournament" onPress={handleCreate} icon={<Plus size={20} color="#fff" strokeWidth={2.6} />} />
-              </ContentContainer>
-            </Animated.View>
-          </>
+          <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+            {inPlay.map((t) => (
+              <InPlayRow key={t.id} tournament={t} onPress={() => router.push(`/tournament/${t.id}`)} />
+            ))}
+            {finished.length > 0 && <Text style={styles.heading}>Finished</Text>}
+            {finished.map((t) => (
+              <FinishedRow key={t.id} tournament={t} onPress={() => router.push(`/tournament/${t.id}`)} />
+            ))}
+          </ScrollView>
         )}
-      </SafeAreaView>
-    </View>
+      </ContentContainer>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.bg },
-  hero: { backgroundColor: Colors.primaryDark, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xxl, overflow: 'hidden', borderBottomWidth: 3, borderBottomColor: Colors.gold },
-  heroInner: { paddingTop: Spacing.md },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  brand: { fontFamily: Font.bold, fontSize: Type.body, color: 'rgba(255,255,255,0.88)', letterSpacing: 0.3 },
-  bigRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: Spacing.xl },
-  bigNumber: { fontFamily: Font.bold, fontSize: 72, lineHeight: 72, color: '#fff', letterSpacing: -3, fontVariant: ['tabular-nums'] },
-  bigLabel: { fontFamily: Font.semibold, fontSize: Type.body, lineHeight: 20, color: 'rgba(255,255,255,0.8)', paddingBottom: 8 },
-  heroTitle: { fontFamily: Font.bold, fontSize: 30, lineHeight: 36, color: '#fff', marginTop: Spacing.xl, letterSpacing: -0.6, maxWidth: 280 },
-  heroSub: { fontFamily: Font.semibold, fontSize: Type.meta + 1, color: 'rgba(255,255,255,0.7)', marginTop: Spacing.sm },
-  sheet: { flex: 1, backgroundColor: Colors.bg },
-  listContent: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: 110 },
-  listHeading: { fontFamily: Font.semibold, fontSize: Type.meta + 1, color: Colors.textSecondary, marginTop: Spacing.xl, marginBottom: Spacing.sm },
+  fill: { flex: 1, paddingHorizontal: Spacing.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: Spacing.md, paddingBottom: Spacing.lg },
+  brand: { fontFamily: Font.bold, fontSize: 28, color: Colors.text },
+  addBtn: {
+    width: 40, height: 40, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.border,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bgElevated,
+  },
+  list: { paddingBottom: 48 },
   card: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.bgElevated,
-    borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.sm,
-    borderWidth: 1, borderColor: Colors.borderLight,
+    borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.primary, padding: Spacing.lg, marginBottom: Spacing.md,
   },
-  cardBody: { flex: 1, minWidth: 0, gap: 2 },
-  cardTitle: { fontFamily: Font.bold, fontSize: Type.section, color: Colors.text },
-  cardMeta: { fontFamily: Font.regular, fontSize: Type.meta, color: Colors.textSecondary },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
-  dot: { width: 7, height: 7, borderRadius: 3.5 },
-  statusText: { fontFamily: Font.semibold, fontSize: 12 },
-  fabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg, paddingTop: Spacing.xl, backgroundColor: Colors.bg + 'F2' },
-  fabInner: {},
-  empty: { flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xxl },
-  emptyCard: { gap: Spacing.md },
-  emptyTitle: { fontFamily: Font.bold, fontSize: 22, color: Colors.text },
-  emptyBody: { fontFamily: Font.regular, fontSize: Type.body, color: Colors.textSecondary, lineHeight: 22, marginBottom: Spacing.sm },
+  finished: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: Colors.border,
+  },
+  cardBody: { flex: 1, minWidth: 0, gap: 3 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  name: { flexShrink: 1, fontFamily: Font.bold, fontSize: 17, color: Colors.text },
+  liveTag: {
+    fontFamily: Font.bold, fontSize: 13, color: Colors.primary, backgroundColor: Colors.primaryMuted,
+    paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.xs, overflow: 'hidden',
+  },
+  meta: { fontFamily: Font.regular, fontSize: 13, color: Colors.textSecondary },
+  bar: { height: 4, borderRadius: 2, backgroundColor: Colors.border, overflow: 'hidden', marginTop: Spacing.sm },
+  barFill: { height: 4, backgroundColor: Colors.primary },
+  heading: { fontFamily: Font.semibold, fontSize: 13, color: Colors.textMuted, marginTop: Spacing.xl, marginBottom: Spacing.xs },
+  empty: { paddingTop: Spacing.xxl, gap: Spacing.md },
+  emptyTitle: { fontFamily: Font.bold, fontSize: 17, color: Colors.text },
+  emptyBody: { fontFamily: Font.regular, fontSize: 15, color: Colors.textSecondary, lineHeight: 22 },
+  primary: { minHeight: 48, borderRadius: Radius.sm, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm },
+  primaryText: { fontFamily: Font.bold, fontSize: 15, color: Colors.textInverse },
 });

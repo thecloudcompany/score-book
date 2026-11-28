@@ -1,68 +1,70 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import type { StandingsCaptureRef } from '@/components/standings-capture';
 import * as Sharing from 'expo-sharing';
 import ScoreEntryModal from '@/components/score-entry-modal';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { MatchesTab } from '@/components/matches-tab';
 import { StandingsTab } from '@/components/standings-tab';
-import { SettingsTab, type PoolSettingsActions } from '@/components/settings-tab';
-import { NextStepCard } from '@/components/next-step-card';
+import { PlayersTab } from '@/components/players-tab';
+import { GoLiveSheet } from '@/components/go-live-sheet';
+import { UndoToast } from '@/components/undo-toast';
+import { GroupsFinishedStrip } from '@/components/groups-finished-strip';
+import { TournamentHeader } from '@/components/tournament-header';
+import { UnderlineTabs } from '@/components/ui/underline-tabs';
+import { ContentContainer } from '@/components/content-container';
 import { nextStepFor } from '@/lib/next-step';
-import {
-  getTournament,
-  getParticipants,
-  updateParticipantName,
-  updateTournamentName,
-  deleteTournament,
-  getTournamentMaxScore,
-  hasTournamentScores,
-  updateTournamentMaxScore,
-} from '@/lib/db-operations';
-import {
-  addLateParticipant,
-  lateAdditionsOpen,
-  lockKnockout,
-  previewKnockout,
-  updatePoolAdvancement,
-} from '@/lib/pool-operations';
+import { startingRoundLabel } from '@/lib/pool-rules';
+import { SPORT_LABELS } from '@/lib/tournament-labels';
+import { isByeMatch } from '@/lib/knockout-standings';
+import { getTournament, getParticipants, updateParticipantName, getTournamentMaxScore } from '@/lib/db-operations';
+import { addLateParticipant, lateAdditionsOpen, lockKnockout, previewKnockout } from '@/lib/pool-operations';
 import { randomSeed } from '@/lib/rng';
 import { useMatches } from '@/hooks/use-matches';
 import { useStandings } from '@/hooks/use-standings';
-import { SegmentedTabs } from '@/components/ui/segmented-tabs';
-import { Swords, ListOrdered } from 'lucide-react-native';
-import { ContentContainer } from '@/components/content-container';
-import { TournamentHeader } from '@/components/tournament-header';
 import { badmintonSport } from '@/lib/sports/badminton';
 import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';
 import { pickleballSport } from '@/lib/sports/pickleball';
-import { s } from '@/components/tournament-detail.styles';
-import type { Tournament, Sport, MatchFormat } from '@/types';
+import { Colors, Font, Spacing } from '@/constants/theme';
+import type { Tournament, Sport, MatchFormat, Match } from '@/types';
 
-type TabType = 'matches' | 'standings';
+type TabType = 'matches' | 'table' | 'players';
 
-const TABS = [
-  { key: 'matches' as TabType, label: 'Matches', Icon: Swords },
-  { key: 'standings' as TabType, label: 'Standings', Icon: ListOrdered },
+const TABS: { key: TabType; label: string }[] = [
+  { key: 'matches', label: 'Matches' },
+  { key: 'table', label: 'Table' },
+  { key: 'players', label: 'Players' },
 ];
+
+// The last save, kept so it can be undone from the toast.
+interface UndoState {
+  matchId: number;
+  unitNumber: number;
+  prevA: number | null;
+  prevB: number | null;
+  wasLive: boolean;
+  court: number | null;
+}
+
+const sportFor = (sport: Tournament['sport']): Sport =>
+  sport === 'badminton' ? badmintonSport
+    : sport === 'table_tennis' ? tableTennisSport
+      : sport === 'pickleball' ? pickleballSport
+        : tennisSport;
 
 export default function TournamentDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const tournamentId = Number(id);
-  const initialTournament = getTournament(tournamentId);
 
-  const [tournament, setTournament] = useState<Tournament | null>(initialTournament);
+  const [tournament, setTournament] = useState<Tournament | null>(() => getTournament(tournamentId));
   const [activeTab, setActiveTab] = useState<TabType>('matches');
-  const [managing, setManaging] = useState(false);
-  const [scoreModalVisible, setScoreModalVisible] = useState(false);
-  const [selectedMatchId, setSelectedMatchId] = useState<number | null>(null);
-  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [scoreMatchId, setScoreMatchId] = useState<number | null>(null);
+  const [liveMatch, setLiveMatch] = useState<Match | null>(null);
+  const [undo, setUndo] = useState<UndoState | null>(null);
   const [participantsVersion, setParticipantsVersion] = useState(0);
-  const [settingsVersion, setSettingsVersion] = useState(0);
   const [shareError, setShareError] = useState('');
   const [sharing, setSharing] = useState(false);
   const sharingRef = useRef(false);
@@ -71,7 +73,7 @@ export default function TournamentDetailScreen() {
   const [drawPreview, setDrawPreview] = useState<{ seed: number; order: number[]; canShuffle: boolean; signature: string } | null>(null);
   const [actionError, setActionError] = useState('');
 
-  const { matches, units, participants, refresh: refreshMatches, updateScore } = useMatches(
+  const { matches, units, updateScore, setLive, refresh: refreshMatches } = useMatches(
     tournamentId,
     tournament?.sport ?? 'badminton',
     tournament?.stage ?? null
@@ -84,13 +86,7 @@ export default function TournamentDetailScreen() {
   const maxScore = useMemo(
     () => (tournament ? getTournamentMaxScore(tournamentId, tournament.sport) : 21),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tournamentId, tournament?.sport, settingsVersion, matches]
-  );
-
-  const hasScores = useMemo(
-    () => (tournament ? hasTournamentScores(tournamentId, tournament.sport) : false),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tournamentId, tournament?.sport, settingsVersion, units]
+    [tournamentId, tournament?.sport, matches]
   );
 
   const fullParticipants = useMemo(
@@ -98,6 +94,16 @@ export default function TournamentDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tournamentId, participantsVersion]
   );
+
+  const refreshAll = useCallback(() => {
+    setTournament(getTournament(tournamentId));
+    setParticipantsVersion((v) => v + 1);
+    refreshMatches();
+    refreshStandings();
+  }, [tournamentId, refreshMatches, refreshStandings]);
+
+  // Settings is its own screen: pick up any change made there when coming back.
+  useFocusEffect(useCallback(() => { refreshAll(); }, [refreshAll]));
 
   useEffect(() => {
     if (tournament) {
@@ -107,16 +113,9 @@ export default function TournamentDetailScreen() {
   }, [tournament, refreshMatches, refreshStandings]);
 
   const getParticipantName = useCallback(
-    (pid: number) => participants.find((p) => p.id === pid)?.name ?? 'Unknown',
-    [participants]
+    (pid: number) => fullParticipants.find((p) => p.id === pid)?.name ?? 'Unknown',
+    [fullParticipants]
   );
-
-  const refreshAll = useCallback(() => {
-    setTournament(getTournament(tournamentId));
-    setParticipantsVersion((v) => v + 1);
-    refreshMatches();
-    refreshStandings();
-  }, [tournamentId, refreshMatches, refreshStandings]);
 
   const poolMatches = matches.filter((m) => m.poolId != null);
   // A draw is only valid for the pool results it was made from.
@@ -160,10 +159,10 @@ export default function TournamentDetailScreen() {
     }
   }, [tournamentId, drawActive, refreshAll]);
 
-  const handleAddLatePlayer = useCallback(
-    (name: string): string | null => {
+  const handleAddLatePlayers = useCallback(
+    (names: string[]): string | null => {
       try {
-        addLateParticipant(tournamentId, name);
+        for (const name of names) addLateParticipant(tournamentId, name);
         refreshAll();
         return null;
       } catch (e) {
@@ -173,90 +172,61 @@ export default function TournamentDetailScreen() {
     [tournamentId, refreshAll]
   );
 
-  const handleUpdateAdvancement = useCallback(
-    (patch: Parameters<typeof updatePoolAdvancement>[1]): string | null => {
-      try {
-        updatePoolAdvancement(tournamentId, patch);
-        refreshAll();
-        return null;
-      } catch (e) {
-        return e instanceof Error ? e.message : 'Could not update pools';
-      }
-    },
-    [tournamentId, refreshAll]
-  );
-
-  const poolSettingsActions: PoolSettingsActions | null =
-    tournament && tournament.poolCount != null
-      ? { onUpdateAdvancement: handleUpdateAdvancement }
-      : null;
-
   const canAddPlayers =
     !!tournament &&
     tournament.type === 'round_robin' &&
     tournament.sport === 'badminton' &&
     lateAdditionsOpen(tournament);
 
-  const handleMatchPress = useCallback((matchId: number) => {
-    setSelectedMatchId(matchId);
-    setScoreModalVisible(true);
-  }, []);
-
-  const closeScoreModal = useCallback(() => {
-    setScoreModalVisible(false);
-    setSelectedMatchId(null);
-  }, []);
-
-  const handleRenameTournament = useCallback(
-    (newName: string) => {
-      if (tournament) setTournament({ ...tournament, name: newName });
-    },
-    [tournament]
-  );
-
   const handleRenameParticipant = useCallback(
     (pid: number, newName: string) => {
       updateParticipantName(pid, newName);
-      refreshMatches();
-      refreshStandings();
-      setParticipantsVersion((v) => v + 1);
+      refreshAll();
     },
-    [refreshMatches, refreshStandings]
+    [refreshAll]
   );
 
-  const handleUpdateMaxScore = useCallback(
-    (newMaxScore: number, resetScores: boolean) => {
-      if (!tournament) return;
-      updateTournamentMaxScore(
-        tournament.id,
-        tournament.sport,
-        tournament.type,
-        newMaxScore,
-        resetScores
-      );
-      refreshMatches();
+  const scoreMatch = scoreMatchId != null ? matches.find((m) => m.id === scoreMatchId) ?? null : null;
+
+  // Save from the score sheet: remember the previous state so the toast can undo it.
+  const handleSaveScore = useCallback(
+    (unitNumber: number, scoreA: number, scoreB: number) => {
+      if (!scoreMatch) return;
+      const prev = (units[scoreMatch.id] as any[] | undefined)?.find((u) => (u.gameNumber ?? u.setNumber) === unitNumber);
+      const isScoreSport = tournament?.sport !== 'tennis';
+      setUndo({
+        matchId: scoreMatch.id,
+        unitNumber,
+        prevA: prev ? (isScoreSport ? prev.scoreA : prev.gamesA) : null,
+        prevB: prev ? (isScoreSport ? prev.scoreB : prev.gamesB) : null,
+        wasLive: scoreMatch.status === 'in_progress',
+        court: (scoreMatch as Match & { court?: number | null }).court ?? null,
+      });
+      updateScore(scoreMatch.id, unitNumber, scoreA, scoreB);
       refreshStandings();
-      setTournament(getTournament(tournament.id));
-      setSettingsVersion((v) => v + 1);
     },
-    [tournament, refreshMatches, refreshStandings]
+    [scoreMatch, units, tournament?.sport, updateScore, refreshStandings]
   );
 
-  const handleDeleteTournament = useCallback(() => setDeleteDialogVisible(true), []);
+  const handleUndo = useCallback(() => {
+    if (!undo) return;
+    updateScore(undo.matchId, undo.unitNumber, undo.prevA, undo.prevB);
+    if (undo.wasLive) setLive(undo.matchId, undo.court);
+    refreshStandings();
+    setUndo(null);
+  }, [undo, updateScore, setLive, refreshStandings]);
 
-  const confirmDeleteTournament = useCallback(() => {
-    if (!tournament) return;
-    setDeleteDialogVisible(false);
-    deleteTournament(tournament.id);
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
-  }, [tournament, router]);
+  const handleDismissUndo = useCallback(() => setUndo(null), []);
 
-  const tournamentName = tournament?.name ?? 'tournament';
+  const handleGoLive = useCallback((court: number | null) => {
+    if (!liveMatch) return;
+    setLive(liveMatch.id, court);
+    setLiveMatch(null);
+  }, [liveMatch, setLive]);
 
   const handleShare = useCallback(async () => {
     const target = standingsRef.current;
-    if (!target || sharingRef.current) return;
+    if (!target || !tournament || sharingRef.current) return;
     sharingRef.current = true;
     setSharing(true);
     setShareError('');
@@ -266,37 +236,36 @@ export default function TournamentDetailScreen() {
         return;
       }
       const uri = await target.capture();
+      const name = tournament.name;
 
       if (Platform.OS === 'web') {
         const response = await fetch(uri);
         const blob = await response.blob();
-        const file = new File([blob], `${tournamentName}-standings.png`, {
-          type: 'image/png',
-        });
+        const file = new File([blob], `${name}-table.png`, { type: 'image/png' });
         if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], title: `${tournamentName} Standings` });
+          await navigator.share({ files: [file], title: `${name} Table` });
         } else {
           const link = document.createElement('a');
           link.href = URL.createObjectURL(blob);
-          link.download = `${tournamentName}-standings.png`;
+          link.download = `${name}-table.png`;
           link.click();
           URL.revokeObjectURL(link.href);
         }
       } else {
         await Sharing.shareAsync(uri.startsWith('file://') ? uri : `file://${uri}`, {
-          dialogTitle: `${tournamentName} Standings`,
+          dialogTitle: `${name} Table`,
           mimeType: 'image/png',
         });
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
       console.error('Share failed:', err);
-      setShareError('Could not share standings. Try again.');
+      setShareError('Could not share the table. Try again.');
     } finally {
       sharingRef.current = false;
       setSharing(false);
     }
-  }, [tournamentName]);
+  }, [tournament]);
 
   const nextStep = tournament
     ? nextStepFor({
@@ -311,150 +280,162 @@ export default function TournamentDetailScreen() {
       })
     : null;
 
-  const renderActiveTab = () => {
-    if (!managing && activeTab === 'matches') {
-      return (
-        <MatchesTab
-          tournamentType={tournament!.type ?? 'round_robin'}
-          matches={matches}
-          units={units}
-          sport={tournament!.sport ?? 'badminton'}
-          pools={poolViews.map((view) => view.pool)}
-          poolsLocked={tournament!.stage === 'knockout'}
-          getParticipantName={getParticipantName}
-          onMatchPress={handleMatchPress}
-        />
-      );
-    }
-    if (!managing && activeTab === 'standings') {
-      return (
-        <StandingsTab
-          tournamentType={tournament!.type ?? 'round_robin'}
-          tournamentName={tournament!.name}
-          participants={fullParticipants}
-          matches={matches}
-          standings={standings}
-          poolViews={poolViews}
-          qualifiers={qualifiers}
-          captureRef={standingsRef}
-          getParticipantName={getParticipantName}
-        />
-      );
-    }
-    return (
-      <SettingsTab
-        tournament={tournament!}
-        participants={fullParticipants}
-        maxScore={maxScore}
-        hasScores={hasScores}
-        poolSettings={poolSettingsActions}
-        canAddPlayers={canAddPlayers}
-        pools={poolViews.map((view) => view.pool)}
-        onRenameTournament={(name) => {
-          updateTournamentName(tournament!.id, name);
-          handleRenameTournament(name);
-        }}
-        onRenameParticipant={handleRenameParticipant}
-        onUpdateMaxScore={handleUpdateMaxScore}
-        onAddLatePlayer={handleAddLatePlayer}
-        onDeletePress={handleDeleteTournament}
-      />
-    );
-  };
-
   if (!tournament) {
     return (
-      <SafeAreaView style={s.root}>
-        <View style={s.centered}>
-          <Text style={s.notFoundTitle}>Tournament not found</Text>
-          <Text style={s.notFoundHint}>It may have been deleted in another tab.</Text>
-          <TouchableOpacity onPress={() => router.canGoBack() ? router.back() : router.replace('/')} activeOpacity={0.7} style={s.backBtn}>
-            <Text style={s.backBtnText}>← Back to tournaments</Text>
+      <SafeAreaView style={styles.root}>
+        <View style={styles.centered}>
+          <Text style={styles.notFoundTitle}>Tournament not found</Text>
+          <Text style={styles.notFoundHint}>It may have been deleted in another tab.</Text>
+          <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} activeOpacity={0.7} style={styles.backBtn}>
+            <Text style={styles.backBtnText}>← Back to tournaments</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
   }
 
+  const isTennis = tournament.sport === 'tennis';
+  const real = matches.filter((m) => !isByeMatch(m));
+  const doneCount = real.filter((m) => m.status === 'completed').length;
+  const metaLine = [
+    SPORT_LABELS[tournament.sport],
+    `${maxScore} ${isTennis ? 'games' : 'points'}`,
+    `${doneCount} of ${real.length} played`,
+  ].join(' · ');
+
+  // Once the last group match is saved, the knockout is the next step.
+  const groupsDone = tournament.stage === 'pools' && poolMatches.length > 0 && poolMatches.every((m) => m.status === 'completed');
+  const roundLabel = startingRoundLabel(tournament.startingSlots ?? 2);
+  const groupsBanner = groupsDone && nextStep ? (
+    <GroupsFinishedStrip
+      roundLabel={roundLabel === 'Final' ? 'final' : roundLabel.replace('Semifinals', 'semi-finals').replace('Quarterfinals', 'quarter-finals').toLowerCase()}
+      step={nextStep}
+    />
+  ) : null;
+
+  const renderTab = () => {
+    if (activeTab === 'matches') {
+      return (
+        <MatchesTab
+          tournamentType={tournament.type ?? 'round_robin'}
+          matches={matches}
+          units={units}
+          sport={tournament.sport}
+          pools={poolViews.map((view) => view.pool)}
+          getParticipantName={getParticipantName}
+          onMatchPress={(matchId) => setScoreMatchId(matchId)}
+          onGoLive={(match) => setLiveMatch(match)}
+          banner={groupsBanner}
+        />
+      );
+    }
+    if (activeTab === 'table') {
+      return (
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollPad}>
+          <StandingsTab
+            tournamentType={tournament.type ?? 'round_robin'}
+            tournamentName={tournament.name}
+            participants={fullParticipants}
+            matches={matches}
+            standings={standings}
+            poolViews={poolViews}
+            qualifiers={qualifiers}
+            captureRef={standingsRef}
+            getParticipantName={getParticipantName}
+          />
+          {(standings.length > 0 || poolViews.length > 0) && (
+            <TouchableOpacity style={styles.shareBtn} onPress={handleShare} disabled={sharing} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Share table">
+              <Text style={styles.shareBtnText}>{sharing ? 'Preparing…' : 'Share table as image'}</Text>
+            </TouchableOpacity>
+          )}
+        </ScrollView>
+      );
+    }
+    return (
+      <PlayersTab
+        participants={fullParticipants}
+        matches={matches}
+        pools={poolViews.map((view) => view.pool)}
+        canAddPlayers={canAddPlayers}
+        onRenameParticipant={handleRenameParticipant}
+        onAddPlayers={handleAddLatePlayers}
+      />
+    );
+  };
+
   return (
-    <SafeAreaView style={s.root} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right', 'bottom']}>
       <TournamentHeader
         tournament={tournament}
-        managing={managing}
+        meta={metaLine}
         onBack={() => router.replace('/')}
-        onManage={() => setManaging((open) => !open)}
-        onShare={!managing && activeTab === 'standings' && (standings.length > 0 || poolViews.length > 0) ? handleShare : undefined}
-        sharing={sharing}
+        onSettings={() => router.push(`/tournament/settings/${tournament.id}`)}
       />
-      {(shareError || actionError) !== '' && <Text style={s.shareError}>{shareError || actionError}</Text>}
-
-      {!managing && nextStep && (nextStep.primary || (activeTab === 'matches' && nextStep.winner)) && (
-        <View style={s.nextStepWrap}>
-          <ContentContainer>
-            <NextStepCard {...nextStep} />
-          </ContentContainer>
+      <ContentContainer style={styles.fill}>
+        <View style={styles.tabWrap}>
+          <UnderlineTabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
         </View>
-      )}
+        {(shareError || actionError) !== '' && <Text style={styles.error}>{shareError || actionError}</Text>}
+        <View style={styles.fill}>{renderTab()}</View>
+      </ContentContainer>
 
-      {!managing && <View style={s.segmentWrap}>
-        <SegmentedTabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
-      </View>}
-
-      <View style={s.content}>
-        <ContentContainer style={s.fill}>
-          {renderActiveTab()}
-        </ContentContainer>
-      </View>
-
-      {scoreModalVisible && selectedMatchId != null && (() => {
-        const match = matches.find((m) => m.id === selectedMatchId);
-        if (!match) return null;
-        const pA = match.participantAId != null ? getParticipantName(match.participantAId) : 'TBD';
-        const pB = match.participantBId !== null ? getParticipantName(match.participantBId) : 'Player B';
-        const matchUnits = units[selectedMatchId] || [];
-        const isScoreSport = tournament.sport !== 'tennis';
+      {scoreMatch && (() => {
+        const pA = scoreMatch.participantAId != null ? getParticipantName(scoreMatch.participantAId) : 'TBD';
+        const pB = scoreMatch.participantBId != null ? getParticipantName(scoreMatch.participantBId) : 'TBD';
+        const matchUnits = (units[scoreMatch.id] ?? []) as any[];
         const modalUnits = matchUnits.map((u: any) => ({
           unitNumber: u.gameNumber ?? u.setNumber,
-          scoreA: isScoreSport ? u.scoreA : u.gamesA,
-          scoreB: isScoreSport ? u.scoreB : u.gamesB,
+          scoreA: isTennis ? u.gamesA : u.scoreA,
+          scoreB: isTennis ? u.gamesB : u.scoreB,
         }));
-        const sport: Sport = tournament.sport === 'badminton'
-          ? badmintonSport
-          : tournament.sport === 'table_tennis'
-            ? tableTennisSport
-            : tournament.sport === 'pickleball'
-              ? pickleballSport
-              : tennisSport;
-        const format: MatchFormat = 'gamePoint' in match
-          ? { gamePoint: match.gamePoint, bestOfGames: match.bestOfGames }
-          : { setsToWin: match.setsToWin, gamesToWinPerSet: match.gamesToWinPerSet };
+        const format: MatchFormat = 'gamePoint' in scoreMatch
+          ? { gamePoint: scoreMatch.gamePoint, bestOfGames: scoreMatch.bestOfGames }
+          : { setsToWin: scoreMatch.setsToWin, gamesToWinPerSet: scoreMatch.gamesToWinPerSet };
+        const court = (scoreMatch as Match & { court?: number | null }).court;
+        const liveLabel = scoreMatch.status === 'in_progress' ? (court ? `Live · Court ${court}` : 'Live') : null;
         return (
           <ScoreEntryModal
+            key={scoreMatch.id}
             playerA={pA}
             playerB={pB}
-            unitLabel={tournament.sport === 'tennis' ? 'Set' : 'Game'}
+            unitLabel={isTennis ? 'Set' : 'Game'}
             units={modalUnits}
-            sport={sport}
+            sport={sportFor(tournament.sport)}
             format={format}
-            onSave={(unitNumber, scoreA, scoreB) => {
-              updateScore(selectedMatchId, unitNumber, scoreA, scoreB);
-              refreshStandings();
-            }}
-            onClose={closeScoreModal}
+            liveLabel={liveLabel}
+            onSave={handleSaveScore}
+            onClose={() => setScoreMatchId(null)}
           />
         );
       })()}
 
-      <ConfirmDialog
-        visible={deleteDialogVisible}
-        title="Delete Tournament"
-        message={`Are you sure you want to delete "${tournament.name}"? This action cannot be undone.`}
-        confirmText="Delete"
-        cancelText="Cancel"
-        destructive
-        onConfirm={confirmDeleteTournament}
-        onCancel={() => setDeleteDialogVisible(false)}
-      />
+      {liveMatch && (
+        <GoLiveSheet
+          matchLabel={`${liveMatch.participantAId != null ? getParticipantName(liveMatch.participantAId) : 'TBD'} vs ${liveMatch.participantBId != null ? getParticipantName(liveMatch.participantBId) : 'TBD'}`}
+          onPick={handleGoLive}
+          onClose={() => setLiveMatch(null)}
+        />
+      )}
+
+      {undo && <UndoToast message="Score saved" onUndo={handleUndo} onDismiss={handleDismissUndo} />}
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: Colors.bg },
+  fill: { flex: 1 },
+  tabWrap: { marginTop: Spacing.xs },
+  scrollPad: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: 120 },
+  error: { fontFamily: Font.semibold, fontSize: 13, color: Colors.danger, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
+  shareBtn: {
+    minHeight: 48, marginTop: Spacing.xl, borderRadius: 6, borderWidth: 1, borderColor: Colors.border,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bgElevated,
+  },
+  shareBtnText: { fontFamily: Font.semibold, fontSize: 15, color: Colors.text },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.sm },
+  notFoundTitle: { fontFamily: Font.bold, fontSize: 17, color: Colors.text },
+  notFoundHint: { fontFamily: Font.regular, fontSize: 15, color: Colors.textSecondary },
+  backBtn: { marginTop: Spacing.md, minHeight: 44, justifyContent: 'center' },
+  backBtnText: { fontFamily: Font.semibold, fontSize: 15, color: Colors.primary },
+});

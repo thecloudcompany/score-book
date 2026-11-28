@@ -1,56 +1,35 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Share2, Settings2, Check } from 'lucide-react-native';
+import { ChevronLeft, Settings } from 'lucide-react-native';
 import { ContentContainer } from './content-container';
 import { PressableScale } from './ui/pressable-scale';
-import { SportIcon } from './ui/sport-icon';
-import { SPORT_LABELS, playFormatLabel } from '@/lib/tournament-labels';
 import { Colors, Font, Radius, Spacing, Type } from '@/constants/theme';
 import type { Tournament } from '@/types';
 
 interface TournamentHeaderProps {
   tournament: Tournament;
-  managing: boolean;
+  meta: string;
   onBack: () => void;
-  onManage: () => void;
-  onShare?: () => void;
-  sharing?: boolean;
+  onSettings: () => void;
 }
 
-export function TournamentHeader({ tournament, managing, onBack, onManage, onShare, sharing = false }: TournamentHeaderProps) {
-  const grouped = tournament.poolCount != null && !managing;
+// Compact: the name and one meta line. The sport is said once, in the meta line.
+export function TournamentHeader({ tournament, meta, onBack, onSettings }: TournamentHeaderProps) {
   return (
-    <View style={s.wrap}>
+    <View style={styles.wrap}>
       <SafeAreaView edges={['top', 'left', 'right']}>
         <ContentContainer>
-          <View style={s.navigation}>
-            <PressableScale style={s.iconBtn} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to tournaments" hitSlop={8}>
-              <ChevronLeft size={22} color="#fff" strokeWidth={2.4} />
+          <View style={styles.row}>
+            <PressableScale style={styles.iconBtn} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to tournaments" hitSlop={8}>
+              <ChevronLeft size={24} color={Colors.text} strokeWidth={2.2} />
             </PressableScale>
-            <View style={s.spacer} />
-            {onShare && (
-              <PressableScale style={[s.iconBtn, sharing && s.dim]} onPress={onShare} disabled={sharing} accessibilityRole="button" accessibilityLabel="Share standings" accessibilityState={{ disabled: sharing, busy: sharing }}>
-                <Share2 size={18} color="#fff" strokeWidth={2.2} />
-              </PressableScale>
-            )}
-            <PressableScale style={[s.iconBtn, managing && s.iconBtnOn]} onPress={onManage} accessibilityRole="button" accessibilityLabel={managing ? 'Done' : 'Manage'} aria-expanded={managing}>
-              {managing ? <Check size={20} color={Colors.primaryDark} strokeWidth={2.8} /> : <Settings2 size={19} color="#fff" strokeWidth={2.2} />}
-            </PressableScale>
-          </View>
-          <View style={s.titleRow}>
-            <SportIcon sport={tournament.sport} size={24} />
-            <View style={s.titleText}>
-              <Text style={s.title} numberOfLines={1}>{managing ? 'Manage' : tournament.name}</Text>
-              <Text style={s.meta} numberOfLines={1}>
-                {SPORT_LABELS[tournament.sport]} · {grouped ? (
-                  <>
-                    <Text style={tournament.stage === 'pools' && s.currentStage}>Groups</Text>
-                    {' → '}
-                    <Text style={tournament.stage === 'knockout' && s.currentStage}>Knockout</Text>
-                  </>
-                ) : playFormatLabel(tournament)}
-              </Text>
+            <View style={styles.titleWrap}>
+              <Text style={styles.title} numberOfLines={1}>{tournament.name}</Text>
+              <Text style={styles.meta} numberOfLines={1}>{meta}</Text>
             </View>
+            <PressableScale style={styles.iconBtn} onPress={onSettings} accessibilityRole="button" accessibilityLabel="Tournament settings">
+              <Settings size={20} color={Colors.text} strokeWidth={2} />
+            </PressableScale>
           </View>
         </ContentContainer>
       </SafeAreaView>
@@ -58,19 +37,14 @@ export function TournamentHeader({ tournament, managing, onBack, onManage, onSha
   );
 }
 
-const s = StyleSheet.create({
-  wrap: { backgroundColor: Colors.primaryDark, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg, overflow: 'hidden', borderBottomWidth: 3, borderBottomColor: Colors.gold },
-  navigation: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', paddingTop: Spacing.xs },
-  spacer: { flex: 1 },
+const styles = StyleSheet.create({
+  wrap: { backgroundColor: Colors.bg, paddingHorizontal: Spacing.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingTop: Spacing.xs, paddingBottom: Spacing.sm },
   iconBtn: {
-    width: 42, height: 42, borderRadius: Radius.sm + 2, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+    width: 40, height: 40, borderRadius: Radius.sm, borderWidth: 1, borderColor: Colors.border,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bgElevated,
   },
-  iconBtnOn: { backgroundColor: '#fff' },
-  dim: { opacity: 0.55 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: Spacing.md },
-  titleText: { flex: 1, minWidth: 0 },
-  title: { fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: '#fff', letterSpacing: -0.3 },
-  meta: { fontFamily: Font.semibold, fontSize: Type.meta, color: 'rgba(255,255,255,0.72)', marginTop: 2 },
-  currentStage: { fontFamily: Font.bold, color: Colors.gold },
+  titleWrap: { flex: 1, minWidth: 0, alignItems: 'center' },
+  title: { fontFamily: Font.bold, fontSize: Type.section, color: Colors.text },
+  meta: { fontFamily: Font.regular, fontSize: Type.meta, color: Colors.textSecondary, marginTop: 1 },
 });
