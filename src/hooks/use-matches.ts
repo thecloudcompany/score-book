@@ -22,6 +22,7 @@ import {
   updateTennisMatchParticipant,
   updateTableTennisMatchParticipant,
   updatePickleballMatchParticipant,
+  setMatchLive,
 } from '@/lib/db-operations';
 import { badmintonSport } from '@/lib/sports/badminton';
 import { tennisSport } from '@/lib/sports/tennis';
@@ -152,12 +153,8 @@ export function useMatches(tournamentId: number, sport: SportType, stage: PoolSt
         ? sportModule.determineWinner(scoringUnitsForCheck, matchFormat)
         : null;
 
-      let newStatus: MatchStatus = 'upcoming';
-      if (isComplete) {
-        newStatus = 'completed';
-      } else if (hasAnyScore) {
-        newStatus = 'in_progress';
-      }
+      // Saving always clears the Live flag: a match is only Live when someone marks it.
+      const newStatus: MatchStatus = isComplete ? 'completed' : 'upcoming';
 
       let winnerId: number | null = null;
       if (isComplete) {
@@ -213,7 +210,7 @@ export function useMatches(tournamentId: number, sport: SportType, stage: PoolSt
       }
 
       // Update tournament status if needed
-      if (newStatus !== 'upcoming') {
+      if (hasAnyScore || newStatus !== 'upcoming') {
         updateTournamentStatus(tournamentId, 'active');
       }
 
@@ -233,5 +230,15 @@ export function useMatches(tournamentId: number, sport: SportType, stage: PoolSt
     [matches, sport, tournamentId, stage, refresh]
   );
 
-  return { matches, units, participants, refresh, updateScore };
+  // Mark a match Live (optionally on a court). Several matches can be Live at once.
+  const setLive = useCallback(
+    (matchId: number, court: number | null) => {
+      setMatchLive(sport, matchId, court);
+      updateTournamentStatus(tournamentId, 'active');
+      refresh();
+    },
+    [sport, tournamentId, refresh]
+  );
+
+  return { matches, units, participants, refresh, updateScore, setLive };
 }

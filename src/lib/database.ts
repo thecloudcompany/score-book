@@ -41,6 +41,7 @@ function matchTableDef(table: string, extra: string): string {
       participant_b_id INTEGER,
       ${extra},
       status TEXT NOT NULL DEFAULT 'upcoming' CHECK(status IN ('upcoming', 'in_progress', 'completed')),
+      court INTEGER,
       winner_id INTEGER,
       created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
       round INTEGER NOT NULL DEFAULT 1,
@@ -280,6 +281,14 @@ function migrateNative(database: DatabaseLike) {
     ensureColumn(database, 'participants', 'pool_id', 'pool_id INTEGER REFERENCES pools(id) ON DELETE SET NULL');
     ensureColumn(database, 'badminton_matches', 'pool_id', 'pool_id INTEGER REFERENCES pools(id) ON DELETE SET NULL');
     record(5);
+  }
+
+  // v6: optional court number for a match that is marked Live (status in_progress).
+  if (!applied.has(6)) {
+    for (const table of ['badminton_matches', 'tennis_matches', 'table_tennis_matches', 'pickleball_matches']) {
+      ensureColumn(database, table, 'court', 'court INTEGER');
+    }
+    record(6);
   }
 }
 

@@ -360,7 +360,7 @@ export function getBadmintonMatches(tournamentId: number): BadmintonMatch[] {
             status, winner_id as winnerId, created_at as createdAt,
             round, bracket_position as bracketPosition,
             feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot,
-            pool_id as poolId
+            pool_id as poolId, court
      FROM badminton_matches WHERE tournament_id = ? ORDER BY round, bracket_position, id`,
     tournamentId
   );
@@ -400,11 +400,26 @@ export function updateBadmintonMatchStatus(
 ) {
   const db = getDatabase();
   db.runSync(
-    'UPDATE badminton_matches SET status = ?, winner_id = ? WHERE id = ?',
+    'UPDATE badminton_matches SET status = ?, winner_id = ?, court = NULL WHERE id = ?',
     status,
     winnerId,
     matchId
   );
+}
+
+// ─── Live flag ───────────────────────────────────────────────────────────────
+
+const MATCH_TABLE: Record<SportType, string> = {
+  badminton: 'badminton_matches',
+  tennis: 'tennis_matches',
+  table_tennis: 'table_tennis_matches',
+  pickleball: 'pickleball_matches',
+};
+
+// A Live match is one with status in_progress and an optional court number.
+export function setMatchLive(sport: SportType, matchId: number, court: number | null) {
+  const db = getDatabase();
+  db.runSync(`UPDATE ${MATCH_TABLE[sport]} SET status = ?, court = ? WHERE id = ?`, 'in_progress', court, matchId);
 }
 
 // ─── Tennis Matches ──────────────────────────────────────────────────────────
@@ -488,7 +503,7 @@ export function getTennisMatches(tournamentId: number): TennisMatch[] {
             participant_b_id as participantBId, sets_to_win as setsToWin, games_to_win_per_set as gamesToWinPerSet,
             status, winner_id as winnerId, created_at as createdAt,
             round, bracket_position as bracketPosition,
-            feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot
+            feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, court
      FROM tennis_matches WHERE tournament_id = ? ORDER BY round, bracket_position`,
     tournamentId
   );
@@ -528,7 +543,7 @@ export function updateTennisMatchStatus(
 ) {
   const db = getDatabase();
   db.runSync(
-    'UPDATE tennis_matches SET status = ?, winner_id = ? WHERE id = ?',
+    'UPDATE tennis_matches SET status = ?, winner_id = ?, court = NULL WHERE id = ?',
     status,
     winnerId,
     matchId
@@ -614,7 +629,7 @@ export function getTableTennisMatches(tournamentId: number): TableTennisMatch[] 
             participant_b_id as participantBId, game_point as gamePoint, best_of_games as bestOfGames,
             status, winner_id as winnerId, created_at as createdAt,
             round, bracket_position as bracketPosition,
-            feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot
+            feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, court
      FROM table_tennis_matches WHERE tournament_id = ? ORDER BY round, bracket_position`,
     tournamentId
   );
@@ -654,7 +669,7 @@ export function updateTableTennisMatchStatus(
 ) {
   const db = getDatabase();
   db.runSync(
-    'UPDATE table_tennis_matches SET status = ?, winner_id = ? WHERE id = ?',
+    'UPDATE table_tennis_matches SET status = ?, winner_id = ?, court = NULL WHERE id = ?',
     status,
     winnerId,
     matchId
@@ -902,7 +917,7 @@ export function getPickleballMatches(tournamentId: number): PickleballMatch[] {
             participant_b_id as participantBId, game_point as gamePoint, best_of_games as bestOfGames,
             status, winner_id as winnerId, created_at as createdAt,
             round, bracket_position as bracketPosition,
-            feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot
+            feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, court
      FROM pickleball_matches WHERE tournament_id = ? ORDER BY round, bracket_position`,
     tournamentId
   );
@@ -942,7 +957,7 @@ export function updatePickleballMatchStatus(
 ) {
   const db = getDatabase();
   db.runSync(
-    'UPDATE pickleball_matches SET status = ?, winner_id = ? WHERE id = ?',
+    'UPDATE pickleball_matches SET status = ?, winner_id = ?, court = NULL WHERE id = ?',
     status,
     winnerId,
     matchId
