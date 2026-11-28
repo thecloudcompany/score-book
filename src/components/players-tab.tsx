@@ -106,7 +106,7 @@ export function PlayersTab({ participants, matches, pools, canAddPlayers, onRena
       {canAddPlayers && (
         <TouchableOpacity style={styles.addRow} onPress={() => setAdding(true)} activeOpacity={0.7} accessibilityRole="button">
           <Text style={styles.addText}>+ Add player</Text>
-          <Text style={styles.addHint}>Joins the smaller group</Text>
+          {pools.length > 0 && <Text style={styles.addHint}>Joins the smaller group</Text>}
         </TouchableOpacity>
       )}
       <Text style={styles.hint}>Tap a name to rename it.</Text>
