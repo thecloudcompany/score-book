@@ -43,7 +43,7 @@ export const s = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   error: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 13,
     color: Colors.danger,
     marginBottom: Spacing.md,
@@ -97,7 +97,7 @@ export const s = StyleSheet.create({
     backgroundColor: Colors.primaryMuted,
   },
   chipText: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 14,
     color: Colors.textSecondary,
   },
@@ -109,7 +109,7 @@ export const s = StyleSheet.create({
     opacity: 0.4,
   },
   path: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 13,
     lineHeight: 20,
     color: Colors.primary,

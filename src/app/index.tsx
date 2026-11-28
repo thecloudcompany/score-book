@@ -8,7 +8,6 @@ import { useTournaments } from '@/hooks/use-tournaments';
 import { ContentContainer } from '@/components/content-container';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { PrimaryButton } from '@/components/ui/primary-button';
-import { CourtLines } from '@/components/ui/court-lines';
 import { SportIcon } from '@/components/ui/sport-icon';
 import { enterRise, enterFade } from '@/components/ui/motion';
 import { Font, Colors, Radius, Shadow, Spacing, Type, statusColor } from '@/constants/theme';
@@ -64,7 +63,6 @@ export default function TournamentListScreen() {
   return (
     <View style={styles.root}>
       <View style={styles.hero}>
-        <CourtLines />
         <SafeAreaView edges={['top', 'left', 'right']}>
           <ContentContainer maxWidth={LIST_MAX_WIDTH}>
             <Animated.View entering={enterFade()} style={styles.heroInner}>
@@ -132,10 +130,10 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   brand: { fontFamily: Font.bold, fontSize: Type.body, color: 'rgba(255,255,255,0.88)', letterSpacing: 0.3 },
   bigRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: Spacing.xl },
-  bigNumber: { fontFamily: Font.extrabold, fontSize: 72, lineHeight: 72, color: '#fff', letterSpacing: -3, fontVariant: ['tabular-nums'] },
+  bigNumber: { fontFamily: Font.bold, fontSize: 72, lineHeight: 72, color: '#fff', letterSpacing: -3, fontVariant: ['tabular-nums'] },
   bigLabel: { fontFamily: Font.semibold, fontSize: Type.body, lineHeight: 20, color: 'rgba(255,255,255,0.8)', paddingBottom: 8 },
-  heroTitle: { fontFamily: Font.extrabold, fontSize: 30, lineHeight: 36, color: '#fff', marginTop: Spacing.xl, letterSpacing: -0.6, maxWidth: 280 },
-  heroSub: { fontFamily: Font.medium, fontSize: Type.meta + 1, color: 'rgba(255,255,255,0.7)', marginTop: Spacing.sm },
+  heroTitle: { fontFamily: Font.bold, fontSize: 30, lineHeight: 36, color: '#fff', marginTop: Spacing.xl, letterSpacing: -0.6, maxWidth: 280 },
+  heroSub: { fontFamily: Font.semibold, fontSize: Type.meta + 1, color: 'rgba(255,255,255,0.7)', marginTop: Spacing.sm },
   sheet: { flex: 1, backgroundColor: Colors.bg },
   listContent: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: 110 },
   listHeading: { fontFamily: Font.semibold, fontSize: Type.meta + 1, color: Colors.textSecondary, marginTop: Spacing.xl, marginBottom: Spacing.sm },
@@ -154,6 +152,6 @@ const styles = StyleSheet.create({
   fabInner: {},
   empty: { flex: 1, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xxl },
   emptyCard: { gap: Spacing.md },
-  emptyTitle: { fontFamily: Font.extrabold, fontSize: 22, color: Colors.text },
+  emptyTitle: { fontFamily: Font.bold, fontSize: 22, color: Colors.text },
   emptyBody: { fontFamily: Font.regular, fontSize: Type.body, color: Colors.textSecondary, lineHeight: 22, marginBottom: Spacing.sm },
 });

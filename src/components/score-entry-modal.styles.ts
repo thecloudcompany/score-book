@@ -39,7 +39,7 @@ export const s = StyleSheet.create({
     color: Colors.primary,
   },
   headerTitle: {
-    fontFamily: Font.extrabold,
+    fontFamily: Font.bold,
     fontSize: 20,
     color: Colors.text,
   },
@@ -79,7 +79,7 @@ export const s = StyleSheet.create({
     opacity: 0.8,
   },
   unitLabel: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: Type.body,
     color: Colors.textSecondary,
   },
@@ -110,7 +110,7 @@ export const s = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   scoreInput: {
-    fontFamily: Font.extrabold,
+    fontFamily: Font.bold,
     fontSize: 36,
     color: Colors.text,
     backgroundColor: Colors.bg,
@@ -126,7 +126,7 @@ export const s = StyleSheet.create({
     borderColor: Colors.danger,
   },
   errorText: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: Type.meta,
     color: Colors.danger,
     textAlign: 'center',

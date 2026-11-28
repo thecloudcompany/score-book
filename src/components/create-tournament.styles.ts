@@ -15,7 +15,7 @@ export const styles = StyleSheet.create({
   toggleRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headerAction: { minHeight: 48, justifyContent: 'center' },
   backText: { fontFamily: Font.semibold, fontSize: Type.body, color: Colors.primary },
-  headerTitle: { fontFamily: Font.extrabold, fontSize: Type.section, color: Colors.text },
+  headerTitle: { fontFamily: Font.bold, fontSize: Type.section, color: Colors.text },
   content: { flex: 1 },
   footer: {
     paddingTop: Spacing.xl,

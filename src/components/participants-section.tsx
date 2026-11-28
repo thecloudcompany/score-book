@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   error: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 13,
     color: Colors.danger,
     marginBottom: Spacing.xs,
@@ -229,12 +229,12 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   suggestionName: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 14,
     color: Colors.text,
   },
   summaryHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
-  summaryAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: Radius.full, backgroundColor: Colors.primaryMuted },
+  summaryAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', paddingHorizontal: Spacing.md, borderRadius: Radius.sm, backgroundColor: Colors.primaryMuted },
   summaryNames: { fontFamily: Font.regular, fontSize: 14, lineHeight: 20, color: Colors.textSecondary },
   emptyAdd: {
     minHeight: 48,

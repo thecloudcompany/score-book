@@ -150,7 +150,7 @@ export function ConfirmDialog({
 
 const s = StyleSheet.create({
   webOverlay: {
-    position: 'fixed' as const,
+    position: 'absolute' as const,
     top: 0,
     left: 0,
     right: 0,

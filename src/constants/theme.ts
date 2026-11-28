@@ -1,55 +1,53 @@
-// Scoreboard theme: paper-white surfaces, near-black ink, one court-green accent.
+// Scorebook light theme. One paper-white world, ink type, court blue as the
+// single action colour, trophy amber only for winners. Corners: 4 / 6 / 8px.
 
 export const Font = {
   regular: 'Figtree_400Regular',
-  medium: 'Figtree_500Medium',
   semibold: 'Figtree_600SemiBold',
   bold: 'Figtree_700Bold',
-  extrabold: 'Figtree_800ExtraBold',
 };
 
 export const Colors = {
   // Surfaces
-  bg: '#F3F6F5',
-  bgElevated: '#FFFFFF',
-  surface: '#E9EFED',
+  bg: '#F5F6F8', // paper
+  bgElevated: '#FFFFFF', // card
+  surface: '#EDEFF3', // pressed / track fills
 
   // Lines
-  border: '#D5DEDB',
-  borderLight: '#E6ECEA',
+  border: '#E1E4E9',
+  borderLight: '#E1E4E9',
 
   // Ink
-  text: '#111A18',
-  textSecondary: '#4B5A57',
-  textMuted: '#74837F',
+  text: '#111318',
+  textSecondary: '#4A4F5C',
+  textMuted: '#868B97',
   textInverse: '#FFFFFF',
 
-  // Accent: court green. Used for actions and live state only.
-  primary: '#0B7A6B',
-  primaryDark: '#064E43',
-  primaryDeep: '#03332C',
-  primaryMuted: 'rgba(11, 122, 107, 0.10)',
-  primarySoft: 'rgba(11, 122, 107, 0.16)',
-  gold: '#E3B341',
-  goldSoft: 'rgba(227, 179, 65, 0.16)',
-  live: '#F04B3E',
+  // Court blue: buttons, active tab, selections, Live.
+  primary: '#2B4FD6',
+  primaryDark: '#1E3BA8',
+  primaryDeep: '#1E3BA8',
+  primaryMuted: '#EAEFFD',
+  primarySoft: 'rgba(43, 79, 214, 0.16)',
 
-  success: '#15803D',
+  // Trophy amber: 1st place and the champion only.
+  gold: '#E9A825',
+  goldSoft: '#FCF1D8',
+  goldText: '#8A5A00',
 
+  live: '#2B4FD6',
+  success: '#4A4F5C',
+  danger: '#B4441F',
 
-
-  danger: '#B42318',
-
-  overlay: 'rgba(17, 26, 24, 0.35)',
+  overlay: 'rgba(17, 19, 24, 0.35)',
 };
 
 export const Radius = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  full: 9999,
+  xs: 4, // tags
+  sm: 6, // buttons, inputs
+  md: 6,
+  lg: 8, // cards, sheets
+  xl: 8,
 };
 
 export const Spacing = {
@@ -62,18 +60,23 @@ export const Spacing = {
   xxxl: 32,
 };
 
-// Sentence-case text scale. Components should use these, not ad-hoc sizes.
+// Four sizes: 28 / 17 / 15 / 13.
 export const Type = {
-  title: 26,
+  title: 28,
   section: 17,
   body: 15,
   meta: 13,
 };
 
+// Scores and table columns use tabular figures so digits line up.
+export const Numeric = {
+  fontVariant: ['tabular-nums'] as ['tabular-nums'],
+};
+
 export function statusColor(status: string): string {
   switch (status) {
     case 'completed':
-      return Colors.success;
+      return Colors.textSecondary;
     case 'in_progress':
     case 'active':
       return Colors.primary;
@@ -90,26 +93,20 @@ export const Motion = {
   drawer: [0.32, 0.72, 0, 1] as const,
 };
 
-// Layered, low-opacity shadows read as depth rather than as borders.
+// Flat by default. Only sheets and dialogs lift off the page.
 export const Shadow = {
   card: {
-    shadowColor: '#0B2B26',
+    shadowColor: '#111318',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 0,
   },
   lift: {
-    shadowColor: '#0B2B26',
+    shadowColor: '#111318',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
     elevation: 6,
   },
-};
-
-export const Gradients = {
-  hero: ['#0E8F7E', '#064E43', '#03332C'] as const,
-  button: ['#10927F', '#0B7A6B'] as const,
-  gold: ['#F2CF73', '#D9A21F'] as const,
 };

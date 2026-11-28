@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { ModalSafeArea } from './modal-safe-area';
 import { AppInput } from '@/components/app-input';
@@ -14,6 +14,14 @@ interface AddPlayersModalProps {
 export function AddPlayersModal({ existingNames, onSubmit, onClose }: AddPlayersModalProps) {
   const [names, setNames] = useState(['']);
   const [error, setError] = useState('');
+  const inputRefs = useRef<(ComponentRef<typeof AppInput> | null)[]>([]);
+
+  // Focus the row that was just added, so the next keystrokes land in it.
+  useEffect(() => {
+    inputRefs.current[names.length - 1]?.focus();
+  }, [names.length]);
+
+  const addRow = () => setNames((prev) => [...prev, '']);
 
   const updateName = (index: number, value: string) => {
     setNames((prev) => prev.map((n, i) => (i === index ? value : n)));
@@ -47,20 +55,20 @@ export function AddPlayersModal({ existingNames, onSubmit, onClose }: AddPlayers
             {names.map((value, index) => (
               <AppInput
                 key={index}
+                ref={(node) => { inputRefs.current[index] = node; }}
                 style={s.input}
                 value={value}
                 onChangeText={(text) => updateName(index, text)}
                 placeholder={`Player ${existingNames.length + index + 1}`}
                 placeholderTextColor={Colors.textMuted}
-                autoFocus={index === names.length - 1}
                 returnKeyType="next"
-                onSubmitEditing={() => setNames((prev) => [...prev, ''])}
+                onSubmitEditing={addRow}
                 selectionColor={Colors.primary}
                 accessibilityLabel={`Player ${index + 1} name`}
               />
             ))}
           </ScrollView>
-          <TouchableOpacity onPress={() => setNames((prev) => [...prev, ''])} activeOpacity={0.7} style={s.addMore} accessibilityRole="button">
+          <TouchableOpacity onPress={addRow} activeOpacity={0.7} style={s.addMore} accessibilityRole="button">
             <Text style={s.addMoreText}>+ Add another</Text>
           </TouchableOpacity>
           {error !== '' && <Text style={s.error}>{error}</Text>}

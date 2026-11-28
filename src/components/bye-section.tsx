@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
   },
   byeSelectionLabel: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 13,
     color: Colors.textSecondary,
     marginBottom: Spacing.sm,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   byePlayerName: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 14,
     color: Colors.text,
     flex: 1,

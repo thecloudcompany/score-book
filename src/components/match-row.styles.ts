@@ -30,7 +30,7 @@ export const s = StyleSheet.create({
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
   note: { fontFamily: Font.regular, fontSize: Type.meta, color: Colors.textMuted },
   side: { alignItems: 'flex-end', maxWidth: '45%', gap: 6 },
-  score: { fontFamily: Font.extrabold, fontSize: Type.section, color: Colors.text, fontVariant: ['tabular-nums'], letterSpacing: -0.2 },
+  score: { fontFamily: Font.bold, fontSize: Type.section, color: Colors.text, fontVariant: ['tabular-nums'], letterSpacing: -0.2 },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   liveDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: Colors.live },
   ctaText: { fontFamily: Font.bold, fontSize: Type.meta, color: Colors.primary },

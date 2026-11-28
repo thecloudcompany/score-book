@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, useEffectEvent } from 'react';
 import { View, Text, ScrollView, Animated, Easing, Platform } from 'react-native';
-import { CourtLines } from '@/components/ui/court-lines';
 import { Crown, Sparkles } from 'lucide-react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Colors } from '@/constants/theme';
@@ -67,7 +66,6 @@ export function NextStepCard({ title, winner, pairs, primary, secondary }: NextS
 
   return (
     <View style={[s.card, winner && s.cardWin]}>
-      {winner && <CourtLines opacity={0.08} />}
       {winner ? (
         <Animated.View style={{ opacity, transform: [{ scale }] }}>
           <View style={s.champHead}>

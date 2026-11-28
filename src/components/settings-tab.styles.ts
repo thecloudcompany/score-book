@@ -115,7 +115,7 @@ export const s = StyleSheet.create({
     fontFamily: Font.regular,
   },
   rowValue: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 14,
     color: Colors.textMuted,
   },

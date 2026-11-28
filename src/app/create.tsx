@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronDown, Sparkles } from 'lucide-react-native';
+import { ChevronLeft, ChevronDown } from 'lucide-react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { PrimaryButton } from '@/components/ui/primary-button';
 import { useTournaments } from '@/hooks/use-tournaments';
@@ -247,7 +247,7 @@ export default function CreateTournamentScreen() {
             {errors.form && <Text style={styles.formError}>{errors.form}</Text>}
 
             <View style={styles.footer}>
-              <PrimaryButton label="Create tournament" onPress={handleCreate} icon={<Sparkles size={18} color="#fff" strokeWidth={2.4} />} />
+              <PrimaryButton label="Create tournament" onPress={handleCreate} />
             </View>
           </ContentContainer>
         </ScrollView>

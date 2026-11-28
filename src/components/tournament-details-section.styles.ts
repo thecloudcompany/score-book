@@ -23,7 +23,7 @@ export const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   error: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 13,
     color: Colors.danger,
     marginTop: Spacing.xs,
@@ -120,7 +120,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   advancedLabel: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 15,
     color: Colors.text,
   },

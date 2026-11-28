@@ -1,6 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CourtLines } from './ui/court-lines';
 import { ChevronLeft, Share2, Settings2, Check } from 'lucide-react-native';
 import { ContentContainer } from './content-container';
 import { PressableScale } from './ui/pressable-scale';
@@ -22,7 +21,6 @@ export function TournamentHeader({ tournament, managing, onBack, onManage, onSha
   const grouped = tournament.poolCount != null && !managing;
   return (
     <View style={s.wrap}>
-      <CourtLines />
       <SafeAreaView edges={['top', 'left', 'right']}>
         <ContentContainer>
           <View style={s.navigation}>
@@ -40,7 +38,7 @@ export function TournamentHeader({ tournament, managing, onBack, onManage, onSha
             </PressableScale>
           </View>
           <View style={s.titleRow}>
-            <SportIcon sport={tournament.sport} size={46} solid />
+            <SportIcon sport={tournament.sport} size={24} />
             <View style={s.titleText}>
               <Text style={s.title} numberOfLines={1}>{managing ? 'Manage' : tournament.name}</Text>
               <Text style={s.meta} numberOfLines={1}>
@@ -72,7 +70,7 @@ const s = StyleSheet.create({
   dim: { opacity: 0.55 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginTop: Spacing.md },
   titleText: { flex: 1, minWidth: 0 },
-  title: { fontFamily: Font.extrabold, fontSize: 22, lineHeight: 28, color: '#fff', letterSpacing: -0.3 },
-  meta: { fontFamily: Font.medium, fontSize: Type.meta, color: 'rgba(255,255,255,0.72)', marginTop: 2 },
+  title: { fontFamily: Font.bold, fontSize: 22, lineHeight: 28, color: '#fff', letterSpacing: -0.3 },
+  meta: { fontFamily: Font.semibold, fontSize: Type.meta, color: 'rgba(255,255,255,0.72)', marginTop: 2 },
   currentStage: { fontFamily: Font.bold, color: Colors.gold },
 });

@@ -28,7 +28,7 @@ export const s = StyleSheet.create({
     paddingVertical: 60,
   },
   emptyText: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: Type.body,
     color: Colors.textMuted,
   },
@@ -63,7 +63,7 @@ export const s = StyleSheet.create({
     color: Colors.textSecondary,
   },
   td: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: Type.body,
     color: Colors.text,
     ...numeric,
@@ -134,7 +134,7 @@ export const s = StyleSheet.create({
     color: Colors.gold,
   },
   championName: {
-    fontFamily: Font.extrabold,
+    fontFamily: Font.bold,
     fontSize: 28,
     lineHeight: 34,
     color: '#FFFFFF',
@@ -148,7 +148,7 @@ export const s = StyleSheet.create({
     gap: Spacing.xs,
   },
   runnerUpLabel: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: Type.meta,
     color: 'rgba(255,255,255,0.65)',
   },
@@ -159,7 +159,7 @@ export const s = StyleSheet.create({
     lineHeight: 24,
   },
   resultName: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: Type.body,
     color: Colors.text,
     lineHeight: 22,

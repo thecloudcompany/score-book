@@ -29,7 +29,7 @@ export const s = StyleSheet.create({
     color: Colors.gold,
   },
   championName: {
-    fontFamily: Font.extrabold,
+    fontFamily: Font.bold,
     fontSize: 28,
     lineHeight: 34,
     color: '#FFFFFF',
@@ -44,7 +44,7 @@ export const s = StyleSheet.create({
     borderTopColor: Colors.borderLight,
   },
   pair: {
-    fontFamily: Font.medium,
+    fontFamily: Font.semibold,
     fontSize: 16,
     color: Colors.text,
     paddingVertical: 6,

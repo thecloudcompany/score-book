@@ -42,7 +42,7 @@ export const s = StyleSheet.create({
   searchClear: {
     width: 44,
     height: 44,
-    borderRadius: Radius.full,
+    borderRadius: Radius.sm,
     backgroundColor: Colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
