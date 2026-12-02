@@ -94,38 +94,49 @@ class WebDatabase {
   // ─── runSync ──────────────────────────────────────────────────────────
   runSync(source: string, ...params: any[]): RunResult {
     this.reload();
-    // INSERT INTO table (cols) VALUES (?...)
+    // INSERT INTO table (cols) VALUES (...), (...)
     const insertMatch = source.match(
-      /INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/i
+      /INSERT\s+INTO\s+(\w+)\s*\(([^)]+)\)\s*VALUES\s*(.+)/i
     );
     if (insertMatch) {
       const table = insertMatch[1];
       // INSERT OR IGNORE into schema_migrations — track versions in-memory only.
       if (table === 'schema_migrations') return { lastInsertRowId: 0, changes: 0 };
       const cols = insertMatch[2].split(',').map((c) => c.trim());
-      const row: Row = { id: this.nextId(table) };
-      for (let i = 0; i < cols.length; i++) {
-        row[cols[i]] = params[i] ?? null;
-      }
-      // Default timestamps
-      if (cols.includes('created_at') === false && !row.created_at) {
-        row.created_at = Math.floor(Date.now() / 1000);
-      }
-      if (cols.includes('updated_at') === false && !row.updated_at) {
-        row.updated_at = Math.floor(Date.now() / 1000);
-      }
-      // Default status for match tables
-      if (cols.includes('status') === false && row.status === undefined) {
-        row.status = 'upcoming';
-      }
-      // Default winner_id for match tables
-      if (cols.includes('winner_id') === false && row.winner_id === undefined) {
-        row.winner_id = null;
+      const valueGroups = insertMatch[3].match(/\([^()]*\)/g);
+      if (!valueGroups?.length) {
+        throw new Error(`WebDatabase runSync: unsupported INSERT values: ${source.slice(0, 80)}`);
       }
       this.tables[table] = this.tables[table] || [];
-      this.tables[table].push(row);
+
+      let lastInsertRowId = 0;
+      for (let rowIndex = 0; rowIndex < valueGroups.length; rowIndex++) {
+        const row: Row = { id: this.nextId(table) };
+        const paramOffset = rowIndex * cols.length;
+        for (let colIndex = 0; colIndex < cols.length; colIndex++) {
+          row[cols[colIndex]] = params[paramOffset + colIndex] ?? null;
+        }
+        // Default timestamps
+        if (cols.includes('created_at') === false && !row.created_at) {
+          row.created_at = Math.floor(Date.now() / 1000);
+        }
+        if (cols.includes('updated_at') === false && !row.updated_at) {
+          row.updated_at = Math.floor(Date.now() / 1000);
+        }
+        // Default status for match tables
+        if (cols.includes('status') === false && row.status === undefined) {
+          row.status = 'upcoming';
+        }
+        // Default winner_id for match tables
+        if (cols.includes('winner_id') === false && row.winner_id === undefined) {
+          row.winner_id = null;
+        }
+        this.tables[table].push(row);
+        lastInsertRowId = row.id;
+      }
+
       this.persist();
-      return { lastInsertRowId: row.id, changes: 1 };
+      return { lastInsertRowId, changes: valueGroups.length };
     }
 
     // UPDATE table SET ... WHERE ...

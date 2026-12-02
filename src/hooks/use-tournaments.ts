@@ -1,10 +1,10 @@
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import {
   getTournaments,
   createTournament as dbCreateTournament,
   deleteTournament as dbDeleteTournament,
   deleteAllTournaments as dbDeleteAllTournaments,
-  createParticipant,
+  createParticipants,
   createBadmintonMatch,
   createTennisMatch,
   createTableTennisMatch,
@@ -28,18 +28,21 @@ import { badmintonSport } from '@/lib/sports/badminton';
 import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';
 import { pickleballSport } from '@/lib/sports/pickleball';
-import type { Tournament, SportType, TournamentType, ByeConfig } from '@/types';
+import { useTournamentStore } from '@/stores/tournament-store';
+import type { SportType, TournamentType, ByeConfig } from '@/types';
 
-export function useTournaments() {
-  const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [loading, setLoading] = useState(false);
+export function useTournamentActions() {
+  const setTournaments = useTournamentStore((state) => state.setTournaments);
+  const setLoading = useTournamentStore((state) => state.setLoading);
+  const clearTournamentData = useTournamentStore((state) => state.clearTournamentData);
+  const clearAllTournamentData = useTournamentStore((state) => state.clearAllTournamentData);
 
   const refresh = useCallback(() => {
     setLoading(true);
     const data = getTournaments();
     setTournaments(data);
     setLoading(false);
-  }, []);
+  }, [setLoading, setTournaments]);
 
   const createTournament = useCallback(
     (
@@ -63,11 +66,7 @@ export function useTournaments() {
 
       try {
       // Create participants
-      const participants: { id: number; name: string }[] = [];
-      for (const name of participantNames) {
-        const p = createParticipant(tournament.id, name);
-        participants.push({ id: p.id, name: p.name });
-      }
+      const participants = createParticipants(tournament.id, participantNames);
 
       const participantIds = participants.map((p) => p.id);
 
@@ -274,22 +273,29 @@ export function useTournaments() {
   const deleteTournament = useCallback(
     (id: number) => {
       dbDeleteTournament(id);
+      clearTournamentData(id);
       refresh();
     },
-    [refresh]
+    [clearTournamentData, refresh]
   );
 
   const deleteAllTournaments = useCallback(() => {
     dbDeleteAllTournaments();
+    clearAllTournamentData();
     refresh();
-  }, [refresh]);
+  }, [clearAllTournamentData, refresh]);
 
   return {
-    tournaments,
-    loading,
     refresh,
     createTournament,
     deleteTournament,
     deleteAllTournaments,
   };
+}
+
+export function useTournaments() {
+  const tournaments = useTournamentStore((state) => state.tournaments);
+  const loading = useTournamentStore((state) => state.loading);
+  const actions = useTournamentActions();
+  return { tournaments, loading, ...actions };
 }

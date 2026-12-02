@@ -225,6 +225,40 @@ export function createParticipant(tournamentId: number, name: string): Participa
   };
 }
 
+export function createParticipants(tournamentId: number, names: string[]): Participant[] {
+  const db = getDatabase();
+  const existing = db.getAllSync<{ id: number; name: string }>(
+    'SELECT id, name FROM participants WHERE tournament_id = ?',
+    tournamentId
+  );
+  const existingIds = new Set(existing.map((participant) => participant.id));
+  const knownNames = new Set(existing.map((participant) => participant.name));
+  const cleanNames = names.map((name) => name.trim());
+
+  for (const name of cleanNames) {
+    if (knownNames.has(name)) {
+      throw new Error(`Player "${name}" already exists in this tournament`);
+    }
+    knownNames.add(name);
+  }
+
+  const batchSize = 400;
+  for (let offset = 0; offset < cleanNames.length; offset += batchSize) {
+    const batch = cleanNames.slice(offset, offset + batchSize);
+    const values = batch.map(() => '(?, ?)').join(', ');
+    const params = batch.flatMap((name) => [tournamentId, name]);
+    db.runSync(
+      `INSERT INTO participants (tournament_id, name) VALUES ${values}`,
+      ...params
+    );
+  }
+
+  return db.getAllSync<Participant>(
+    'SELECT id, tournament_id as tournamentId, name, created_at as createdAt, pool_id as poolId FROM participants WHERE tournament_id = ? ORDER BY id',
+    tournamentId
+  ).filter((participant) => !existingIds.has(participant.id));
+}
+
 export function getParticipants(tournamentId: number): Participant[] {
   const db = getDatabase();
   const rows = db.getAllSync<Participant>(

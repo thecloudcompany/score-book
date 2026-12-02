@@ -20,7 +20,7 @@ import { SPORT_LABELS } from '@/lib/tournament/tournament-labels';
 import { isByeMatch } from '@/lib/standings/knockout-standings';
 import { getTournament, getParticipants, updateParticipantName, getTournamentMaxScore } from '@/lib/database/db-operations';
 import { addLateParticipant, lateAdditionsOpen, lockKnockout, previewKnockout, startPools } from '@/lib/pools/pool-operations';
-import { useTournaments } from '@/hooks/use-tournaments';
+import { useTournamentActions } from '@/hooks/use-tournaments';
 import { randomSeed } from '@/lib/tournament/rng';
 import { useMatches } from '@/hooks/use-matches';
 import { useStandings } from '@/hooks/use-standings';
@@ -89,7 +89,7 @@ export default function TournamentDetailScreen() {
     tournamentId,
     tournament?.sport ?? 'badminton'
   );
-  const { createTournament } = useTournaments();
+  const { createTournament } = useTournamentActions();
 
   // The screen stays awake while any match is Live, so the phone does not lock between rallies.
   const hasLive = matches.some((m) => m.status === 'in_progress');

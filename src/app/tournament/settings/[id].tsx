@@ -16,6 +16,7 @@ import {
 } from '@/lib/database/db-operations';
 import { updatePoolAdvancement } from '@/lib/pools/pool-operations';
 import { tournamentProgress } from '@/lib/tournament/tournament-progress';
+import { useTournamentStore } from '@/stores/tournament-store';
 import { Colors, Font, Spacing } from '@/constants/theme';
 import type { Tournament } from '@/types';
 
@@ -23,6 +24,7 @@ export default function TournamentSettingsScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const tournamentId = Number(id);
+  const clearTournamentData = useTournamentStore((state) => state.clearTournamentData);
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [version, setVersion] = useState(0);
 
@@ -90,6 +92,7 @@ export default function TournamentSettingsScreen() {
           }}
           onDelete={() => {
             deleteTournament(tournamentId);
+            clearTournamentData(tournamentId);
             router.replace('/');
           }}
         />

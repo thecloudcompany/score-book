@@ -11,7 +11,7 @@ import { SportPickerSheet } from '@/components/settings/sport-picker-sheet';
 import { ByeSection } from '@/components/tournament/bye-section';
 import { GroupFormatFields } from '@/components/settings/group-format-fields';
 import { ContentContainer } from '@/components/shared/content-container';
-import { useTournaments } from '@/hooks/use-tournaments';
+import { useTournamentActions } from '@/hooks/use-tournaments';
 import { getAllParticipantNames } from '@/lib/database/db-operations';
 import { startPools } from '@/lib/pools/pool-operations';
 import { advancementForGroups, maxGroupCount, poolSizes, recommendedPoolCount, settingsProblem, startingRoundLabel } from '@/lib/pools/pool-rules';
@@ -57,7 +57,7 @@ interface CreateTournamentForm {
 
 export default function CreateTournamentScreen() {
   const router = useRouter();
-  const { createTournament } = useTournaments();
+  const { createTournament } = useTournamentActions();
 
   const { control, getValues, handleSubmit, setValue, setError, clearErrors, formState: { errors } } = useForm<CreateTournamentForm>({
     defaultValues: {
