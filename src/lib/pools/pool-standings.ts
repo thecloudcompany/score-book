@@ -1,5 +1,5 @@
-import { truncateAfterClinch } from './leaderboard';
-import { tieKey } from './rng';
+import { truncateAfterClinch } from '@/lib/standings/leaderboard';
+import { tieKey } from '@/lib/tournament/rng';
 
 interface PoolGame {
   scoreA: number | null;

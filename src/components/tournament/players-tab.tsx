@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { AppInput } from '@/components/app-input';
-import { AddPlayersModal } from '@/components/add-players-modal';
-import { isByeMatch } from '@/lib/knockout-standings';
+import { AppInput } from '@/components/shared/app-input';
+import { AddPlayersModal } from '@/components/tournament/add-players-modal';
+import { isByeMatch } from '@/lib/standings/knockout-standings';
 import { Font, Colors, Radius, Spacing, Numeric } from '@/constants/theme';
 import type { Match, Participant, Pool } from '@/types';
 

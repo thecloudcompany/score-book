@@ -1,5 +1,5 @@
 import type { WildcardMetric } from '@/types';
-import { createRng, shuffle } from './rng';
+import { createRng, shuffle } from '@/lib/tournament/rng';
 
 interface PoolSettings {
   poolCount: number;

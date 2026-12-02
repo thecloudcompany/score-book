@@ -10,7 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
 import { useEffect } from 'react';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
-import { initDatabase } from '@/lib/database';
+import { initDatabase } from '@/lib/database/database';
 import { Colors } from '@/constants/theme';
 
 SplashScreen.preventAutoHideAsync();

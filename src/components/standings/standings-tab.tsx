@@ -1,9 +1,9 @@
 import { View, Text } from 'react-native';
 import { Crown } from 'lucide-react-native';
 import { Colors } from '@/constants/theme';
-import { calculateKnockoutStandings } from '@/lib/knockout-standings';
-import { getRoundName } from '@/lib/bracket-generator';
-import type { PoolView } from '@/lib/pool-operations';
+import { calculateKnockoutStandings } from '@/lib/standings/knockout-standings';
+import { getRoundName } from '@/lib/tournament/bracket-generator';
+import type { PoolView } from '@/lib/pools/pool-operations';
 import { StandingsTable } from './standings-table';
 import { StandingsCapture, type StandingsCaptureRef } from './standings-capture';
 import { s } from './standings-tab.styles';

@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity } from 'react-native';
-import { advancementForGroups, advancementLabel, knockoutPath, maxGroupCount, slotOptions } from '@/lib/pool-rules';
+import { advancementForGroups, advancementLabel, knockoutPath, maxGroupCount, slotOptions } from '@/lib/pools/pool-rules';
 import { s } from './pool-settings-section.styles';
 
 interface GroupFormatFieldsProps {

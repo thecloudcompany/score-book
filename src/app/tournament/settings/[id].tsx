@@ -3,8 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { SettingsScreen, type PoolSettingsActions } from '@/components/settings-tab';
-import { ContentContainer } from '@/components/content-container';
+import { SettingsScreen, type PoolSettingsActions } from '@/components/settings/settings-tab';
+import { ContentContainer } from '@/components/shared/content-container';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import {
   getTournament,
@@ -13,9 +13,9 @@ import {
   updateTournamentMaxScore,
   getTournamentMaxScore,
   hasTournamentScores,
-} from '@/lib/db-operations';
-import { updatePoolAdvancement } from '@/lib/pool-operations';
-import { tournamentProgress } from '@/lib/tournament-progress';
+} from '@/lib/database/db-operations';
+import { updatePoolAdvancement } from '@/lib/pools/pool-operations';
+import { tournamentProgress } from '@/lib/tournament/tournament-progress';
 import { Colors, Font, Spacing } from '@/constants/theme';
 import type { Tournament } from '@/types';
 

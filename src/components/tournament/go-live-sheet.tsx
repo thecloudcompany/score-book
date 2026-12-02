@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity, Modal, StyleSheet } from 'react-native';
-import { ModalSafeArea } from './modal-safe-area';
+import { ModalSafeArea } from '@/components/shared/modal-safe-area';
 import { Font, Colors, Radius, Spacing } from '@/constants/theme';
 
 const COURTS = [1, 2, 3, 4, 5, 6, 7, 8];

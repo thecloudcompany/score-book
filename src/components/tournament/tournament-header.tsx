@@ -1,8 +1,8 @@
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft, Settings } from 'lucide-react-native';
-import { ContentContainer } from './content-container';
-import { PressableScale } from './ui/pressable-scale';
+import { ContentContainer } from '@/components/shared/content-container';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { Colors, Font, Radius, Spacing, Type } from '@/constants/theme';
 import type { Tournament } from '@/types';
 

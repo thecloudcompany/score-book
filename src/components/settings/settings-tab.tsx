@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
-import { AppInput } from '@/components/app-input';
-import { ConfirmDialog } from '@/components/confirm-dialog';
-import { PoolSettingsSection } from '@/components/pool-settings-section';
-import { SPORT_LABELS } from '@/lib/tournament-labels';
+import { AppInput } from '@/components/shared/app-input';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { PoolSettingsSection } from '@/components/settings/pool-settings-section';
+import { SPORT_LABELS } from '@/lib/tournament/tournament-labels';
 import { Font, Colors, Radius, Spacing, Numeric } from '@/constants/theme';
-import type { PoolAdvancement } from '@/lib/pool-rules';
+import type { PoolAdvancement } from '@/lib/pools/pool-rules';
 import type { Tournament } from '@/types';
 
 export interface PoolSettingsActions {

@@ -10,9 +10,9 @@ import {
   getTableTennisGames,
   getPickleballMatches,
   getPickleballGames,
-} from '@/lib/db-operations';
-import { calculateBadmintonLeaderboard, calculateTennisLeaderboard, calculateTableTennisLeaderboard, calculatePickleballLeaderboard } from '@/lib/leaderboard';
-import { getPoolViews, type PoolView } from '@/lib/pool-operations';
+} from '@/lib/database/db-operations';
+import { calculateBadmintonLeaderboard, calculateTennisLeaderboard, calculateTableTennisLeaderboard, calculatePickleballLeaderboard } from '@/lib/standings/leaderboard';
+import { getPoolViews, type PoolView } from '@/lib/pools/pool-operations';
 import type { LeaderboardEntry, QualifierRecord, SportType } from '@/types';
 
 export function useStandings(tournamentId: number, sport: SportType) {

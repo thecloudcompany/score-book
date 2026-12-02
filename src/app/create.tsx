@@ -3,24 +3,25 @@ import { View, Text, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platfor
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { X, ChevronRight } from 'lucide-react-native';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { AppInput } from '@/components/app-input';
-import { CreatePlayers } from '@/components/create-players';
-import { SportPickerSheet } from '@/components/sport-picker-sheet';
-import { ByeSection } from '@/components/bye-section';
-import { GroupFormatFields } from '@/components/group-format-fields';
-import { ContentContainer } from '@/components/content-container';
+import { AppInput } from '@/components/shared/app-input';
+import { CreatePlayers } from '@/components/tournament/create-players';
+import { SportPickerSheet } from '@/components/settings/sport-picker-sheet';
+import { ByeSection } from '@/components/tournament/bye-section';
+import { GroupFormatFields } from '@/components/settings/group-format-fields';
+import { ContentContainer } from '@/components/shared/content-container';
 import { useTournaments } from '@/hooks/use-tournaments';
-import { getAllParticipantNames } from '@/lib/db-operations';
-import { startPools } from '@/lib/pool-operations';
-import { advancementForGroups, maxGroupCount, poolSizes, recommendedPoolCount, settingsProblem, startingRoundLabel } from '@/lib/pool-rules';
+import { getAllParticipantNames } from '@/lib/database/db-operations';
+import { startPools } from '@/lib/pools/pool-operations';
+import { advancementForGroups, maxGroupCount, poolSizes, recommendedPoolCount, settingsProblem, startingRoundLabel } from '@/lib/pools/pool-rules';
 import { badmintonSport } from '@/lib/sports/badminton';
 import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';
 import { pickleballSport } from '@/lib/sports/pickleball';
-import { SPORT_LABELS } from '@/lib/tournament-labels';
+import { SPORT_LABELS } from '@/lib/tournament/tournament-labels';
 import { Colors } from '@/constants/theme';
-import { s } from '@/components/create-tournament.styles';
+import { s } from '@/components/tournament/create-tournament.styles';
 import type { SportType, ByeConfig } from '@/types';
 
 export type PlayMode = 'round_robin' | 'knockout' | 'groups';
@@ -42,22 +43,47 @@ const defaultFormatFor = (sport: SportType): Record<string, number> =>
 const suggestedName = (sport: SportType) =>
   `${SPORT_LABELS[sport]} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 
+interface CreateTournamentForm {
+  name: string;
+  sport: SportType;
+  players: { name: string }[];
+  playMode: PlayMode;
+  format: Record<string, number>;
+  byeMethod: 'random' | 'manual';
+  selectedByeNames: string[];
+  groupCount: number | null;
+  startingSlots: number | null;
+}
+
 export default function CreateTournamentScreen() {
   const router = useRouter();
   const { createTournament } = useTournaments();
 
-  const [name, setName] = useState(() => suggestedName('badminton'));
-  const [sport, setSport] = useState<SportType>('badminton');
+  const { control, getValues, handleSubmit, setValue, setError, clearErrors, formState: { errors } } = useForm<CreateTournamentForm>({
+    defaultValues: {
+      name: suggestedName('badminton'),
+      sport: 'badminton',
+      players: [],
+      playMode: 'round_robin',
+      format: defaultFormatFor('badminton'),
+      byeMethod: 'random',
+      selectedByeNames: [],
+      groupCount: null,
+      startingSlots: null,
+    },
+  });
+  const { append, remove } = useFieldArray({ control, name: 'players' });
+  const playerEntries = useWatch({ control, name: 'players' }) ?? [];
+  const players = playerEntries.map((player) => player.name);
+  const sport = useWatch({ control, name: 'sport' });
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [players, setPlayers] = useState<string[]>([]);
-  const [playMode, setPlayMode] = useState<PlayMode>('round_robin');
-  const [format, setFormat] = useState<Record<string, number>>(() => defaultFormatFor('badminton'));
+  const playMode = useWatch({ control, name: 'playMode' });
+  const format = useWatch({ control, name: 'format' });
   const [scoringOpen, setScoringOpen] = useState(false);
-  const [byeMethod, setByeMethod] = useState<'random' | 'manual'>('random');
-  const [selectedByeNames, setSelectedByeNames] = useState<string[]>([]);
-  const [groupCount, setGroupCount] = useState<number | null>(null);
-  const [startingSlots, setStartingSlots] = useState<number | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const byeMethod = useWatch({ control, name: 'byeMethod' });
+  const selectedByeNames = useWatch({ control, name: 'selectedByeNames' });
+  const groupCount = useWatch({ control, name: 'groupCount' });
+  const startingSlots = useWatch({ control, name: 'startingSlots' });
   const recent = useMemo(() => getAllParticipantNames().map((p) => p.name), []);
 
   // Groups exist only for badminton; other sports fall back to everyone-plays-everyone.
@@ -81,68 +107,93 @@ export default function CreateTournamentScreen() {
 
   const handlePickSport = useCallback((next: SportType) => {
     // Keep the suggested name in step with the sport until the user types their own.
-    setName((current) => (current === suggestedName(sport) ? suggestedName(next) : current));
-    setSport(next);
-    setFormat(defaultFormatFor(next));
+    const currentName = getValues('name');
+    if (currentName === suggestedName(sport)) setValue('name', suggestedName(next));
+    setValue('sport', next);
+    setValue('format', defaultFormatFor(next));
     setScoringOpen(false);
-  }, [sport]);
+  }, [sport, getValues, setValue]);
 
   const addPlayer = useCallback((raw: string) => {
     const clean = raw.trim();
     if (!clean) return;
-    setPlayers((prev) => (prev.some((p) => p.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]));
-    setErrors((e) => ({ ...e, participants: '' }));
-  }, []);
+    const currentPlayers = getValues('players').map((player) => player.name);
+    if (currentPlayers.some((player) => player.toLowerCase() === clean.toLowerCase())) return;
+    append({ name: clean });
+    clearErrors('players');
+  }, [getValues, append, clearErrors]);
 
   const removePlayer = useCallback((index: number) => {
-    setPlayers((prev) => {
-      const removed = prev[index];
-      const next = prev.filter((_, i) => i !== index);
-      setSelectedByeNames((names) => names.filter((n) => n !== removed && next.includes(n)));
-      return next;
-    });
-  }, []);
+    const currentPlayers = getValues('players').map((player) => player.name);
+    const removed = currentPlayers[index];
+    const next = currentPlayers.filter((_, i) => i !== index);
+    remove(index);
+    setValue('selectedByeNames', getValues('selectedByeNames').filter((n) => n !== removed && next.includes(n)));
+  }, [getValues, remove, setValue]);
 
-  const validate = useCallback((): boolean => {
-    const newErrors: Record<string, string> = {};
-    if (count < 2) newErrors.participants = 'Add at least 2 players';
-    if (effectiveMode === 'groups' && count < 4) newErrors.participants = 'Groups need at least 4 players';
-    if (effectiveMode === 'groups' && count >= 4) {
-      const problem = settingsProblem(count, advancementForGroups(count, groupsShown, startingSlots));
-      if (problem) newErrors.groups = problem;
-    }
-    if (tournamentType === 'knockout' && byeMethod === 'manual' && byesNeeded > 0 && selectedByeNames.length !== byesNeeded) {
-      newErrors.byes = `Choose ${byesNeeded} player${byesNeeded === 1 ? '' : 's'} to skip the first round`;
-    }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  }, [count, effectiveMode, tournamentType, byeMethod, byesNeeded, selectedByeNames, groupsShown, startingSlots]);
+  const validate = useCallback((data: CreateTournamentForm): boolean => {
+    clearErrors();
+    const dataCount = data.players.length;
+    const dataMode: PlayMode = data.sport === 'badminton' ? data.playMode : data.playMode === 'groups' ? 'round_robin' : data.playMode;
+    const dataTournamentType = dataMode === 'knockout' ? 'knockout' : 'round_robin';
+    const dataGroupsShown = Math.min(data.groupCount ?? recommendedPoolCount(dataCount), maxGroupCount(dataCount));
+    const dataByesNeeded = Math.pow(2, Math.ceil(Math.log2(dataCount || 1))) - dataCount;
+    let valid = true;
 
-  const handleCreate = useCallback(() => {
-    if (!validate()) return;
+    if (dataCount < 2) {
+      setError('players', { type: 'validate', message: 'Add at least 2 players' });
+      valid = false;
+    }
+    if (dataMode === 'groups' && dataCount < 4) {
+      setError('players', { type: 'validate', message: 'Groups need at least 4 players' });
+      valid = false;
+    }
+    if (dataMode === 'groups' && dataCount >= 4) {
+      const problem = settingsProblem(dataCount, advancementForGroups(dataCount, dataGroupsShown, data.startingSlots));
+      if (problem) {
+        setError('groupCount', { type: 'validate', message: problem });
+        valid = false;
+      }
+    }
+    if (dataTournamentType === 'knockout' && data.byeMethod === 'manual' && dataByesNeeded > 0 && data.selectedByeNames.length !== dataByesNeeded) {
+      setError('selectedByeNames', {
+        type: 'validate',
+        message: `Choose ${dataByesNeeded} player${dataByesNeeded === 1 ? '' : 's'} to skip the first round`,
+      });
+      valid = false;
+    }
+    return valid;
+  }, [clearErrors, setError]);
+
+  const handleCreate = useCallback((data: CreateTournamentForm) => {
+    if (!validate(data)) return;
+    const dataCount = data.players.length;
+    const dataMode: PlayMode = data.sport === 'badminton' ? data.playMode : data.playMode === 'groups' ? 'round_robin' : data.playMode;
+    const dataTournamentType = dataMode === 'knockout' ? 'knockout' : 'round_robin';
+    const dataGroupsShown = Math.min(data.groupCount ?? recommendedPoolCount(dataCount), maxGroupCount(dataCount));
     let byeConfig: ByeConfig | undefined;
-    if (tournamentType === 'knockout') {
-      byeConfig = byeMethod === 'manual'
-        ? { method: 'manual', manualIds: selectedByeNames.map((n) => players.indexOf(n)).filter((i) => i >= 0) }
+    if (dataTournamentType === 'knockout') {
+      byeConfig = data.byeMethod === 'manual'
+        ? { method: 'manual', manualIds: data.selectedByeNames.map((n) => data.players.findIndex((player) => player.name === n)).filter((i) => i >= 0) }
         : { method: 'random' };
     }
     try {
       const tournament = createTournament(
-        name.trim() || suggestedName(sport),
-        sport,
-        tournamentType,
-        players,
-        { ...defaultFormatFor(sport), ...format },
+        data.name.trim() || suggestedName(data.sport),
+        data.sport,
+        dataTournamentType,
+        data.players.map((player) => player.name),
+        { ...defaultFormatFor(data.sport), ...data.format },
         byeConfig
       );
-      if (effectiveMode === 'groups') {
-        startPools(tournament.id, advancementForGroups(count, groupsShown, startingSlots));
+      if (dataMode === 'groups') {
+        startPools(tournament.id, advancementForGroups(dataCount, dataGroupsShown, data.startingSlots));
       }
       router.replace(`/tournament/${tournament.id}`);
     } catch (e) {
-      setErrors({ form: e instanceof Error ? e.message : 'Could not create tournament' });
+      setError('root', { type: 'server', message: e instanceof Error ? e.message : 'Could not create tournament' });
     }
-  }, [validate, tournamentType, byeMethod, selectedByeNames, players, name, sport, format, effectiveMode, count, groupsShown, startingSlots, createTournament, router]);
+  }, [validate, createTournament, router, setError]);
 
   const isTennis = sport === 'tennis';
   const formatKey = isTennis ? 'setsToWin' : 'bestOfGames';
@@ -164,14 +215,21 @@ export default function CreateTournamentScreen() {
         <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <ContentContainer>
             <Text style={s.label}>Name</Text>
-            <AppInput
-              style={s.nameInput}
-              value={name}
-              onChangeText={setName}
-              selectTextOnFocus
-              returnKeyType="done"
-              selectionColor={Colors.primary}
-              accessibilityLabel="Tournament name"
+            <Controller
+              control={control}
+              name="name"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AppInput
+                  style={s.nameInput}
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  selectTextOnFocus
+                  returnKeyType="done"
+                  selectionColor={Colors.primary}
+                  accessibilityLabel="Tournament name"
+                />
+              )}
             />
 
             <TouchableOpacity style={s.navRow} onPress={() => setPickerOpen(true)} activeOpacity={0.6} accessibilityRole="button" accessibilityLabel={`Sport, ${SPORT_LABELS[sport]}. Change`}>
@@ -186,7 +244,7 @@ export default function CreateTournamentScreen() {
               <CreatePlayers
                 players={players}
                 recent={recent}
-                error={errors.participants}
+                error={errors.players?.message}
                 onAdd={addPlayer}
                 onRemove={removePlayer}
               />
@@ -201,7 +259,7 @@ export default function CreateTournamentScreen() {
                   <TouchableOpacity
                     key={f.value}
                     style={[s.segBtn, on && s.segBtnOn, disabled && s.segBtnDisabled]}
-                    onPress={() => !disabled && setPlayMode(f.value)}
+                    onPress={() => !disabled && setValue('playMode', f.value)}
                     disabled={disabled}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on, disabled }}
@@ -219,10 +277,10 @@ export default function CreateTournamentScreen() {
                   playerCount={count}
                   groupCount={groupsShown}
                   startingSlots={groupSettings.startingSlots}
-                  onGroupCountChange={setGroupCount}
-                  onSlotsChange={setStartingSlots}
+                  onGroupCountChange={(value) => setValue('groupCount', value)}
+                  onSlotsChange={(value) => setValue('startingSlots', value)}
                 />
-                {errors.groups ? <Text style={s.error}>{errors.groups}</Text> : null}
+                {errors.groupCount?.message ? <Text style={s.error}>{errors.groupCount.message}</Text> : null}
               </View>
             )}
 
@@ -235,10 +293,10 @@ export default function CreateTournamentScreen() {
                   participants={players}
                   byeMethod={byeMethod}
                   selectedByeNames={selectedByeNames}
-                  onMethodChange={setByeMethod}
-                  onSelectedNamesChange={setSelectedByeNames}
+                  onMethodChange={(value) => setValue('byeMethod', value)}
+                  onSelectedNamesChange={(value) => setValue('selectedByeNames', value)}
                 />
-                {errors.byes ? <Text style={s.error}>{errors.byes}</Text> : null}
+                {errors.selectedByeNames?.message ? <Text style={s.error}>{errors.selectedByeNames.message}</Text> : null}
               </View>
             )}
 
@@ -256,7 +314,7 @@ export default function CreateTournamentScreen() {
                   {[1, 3, 5].map((n) => {
                     const on = (format[formatKey] ?? 1) === n;
                     return (
-                      <TouchableOpacity key={n} style={[s.optChip, on && s.optChipOn]} onPress={() => setFormat({ ...format, [formatKey]: n })} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                      <TouchableOpacity key={n} style={[s.optChip, on && s.optChipOn]} onPress={() => setValue('format', { ...format, [formatKey]: n })} accessibilityRole="radio" accessibilityState={{ checked: on }}>
                         <Text style={[s.optText, on && s.optTextOn]}>{n === 1 ? 'One' : n === 3 ? 'Best of 3' : 'Best of 5'}</Text>
                       </TouchableOpacity>
                     );
@@ -268,7 +326,7 @@ export default function CreateTournamentScreen() {
                     const key = isTennis ? 'gamesToWinPerSet' : 'gamePoint';
                     const on = (format[key] ?? 0) === n;
                     return (
-                      <TouchableOpacity key={n} style={[s.optChip, on && s.optChipOn]} onPress={() => setFormat({ ...format, [key]: n })} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                      <TouchableOpacity key={n} style={[s.optChip, on && s.optChipOn]} onPress={() => setValue('format', { ...format, [key]: n })} accessibilityRole="radio" accessibilityState={{ checked: on }}>
                         <Text style={[s.optText, on && s.optTextOn]}>{n}</Text>
                       </TouchableOpacity>
                     );
@@ -277,7 +335,7 @@ export default function CreateTournamentScreen() {
               </View>
             )}
 
-            {errors.form ? <Text style={s.error}>{errors.form}</Text> : null}
+            {errors.root?.message ? <Text style={s.error}>{errors.root.message}</Text> : null}
           </ContentContainer>
         </ScrollView>
 
@@ -288,7 +346,12 @@ export default function CreateTournamentScreen() {
               {matchCount > 0 ? ` · about ${matchCount * MINUTES_PER_MATCH} min` : ''}
               {effectiveMode === 'groups' && matchCount > 0 ? ` · ${startingRoundLabel(groupSettings.startingSlots)} after groups` : ''}
             </Text>
-            <PressableScale style={s.start} onPress={handleCreate} accessibilityRole="button" accessibilityLabel="Start tournament">
+            <PressableScale
+              style={s.start}
+              onPress={() => { void handleSubmit(handleCreate)(); }}
+              accessibilityRole="button"
+              accessibilityLabel="Start tournament"
+            >
               <Text style={s.startText}>Start tournament</Text>
             </PressableScale>
           </ContentContainer>

@@ -1,9 +1,9 @@
 import { useMemo, useCallback, useState, type ReactNode } from 'react';
 import { View, Text, ScrollView } from 'react-native';
-import { AppInput } from '@/components/app-input';
+import { AppInput } from '@/components/shared/app-input';
 import { LiveRow, ToPlayRow, PlayedRow } from './match-row';
-import { getRoundName } from '@/lib/bracket-generator';
-import { isByeMatch } from '@/lib/knockout-standings';
+import { getRoundName } from '@/lib/tournament/bracket-generator';
+import { isByeMatch } from '@/lib/standings/knockout-standings';
 import { Colors } from '@/constants/theme';
 import { s } from './matches-tab.styles';
 import type { Match, BadmintonMatch, TennisMatch, TableTennisMatch, PickleballMatch, BadmintonGame, TennisSet, TableTennisGame, PickleballGame, Pool, SportType, TournamentType } from '@/types';

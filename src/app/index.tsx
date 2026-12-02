@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Plus, ChevronRight } from 'lucide-react-native';
 import { useTournaments } from '@/hooks/use-tournaments';
-import { ContentContainer } from '@/components/content-container';
+import { ContentContainer } from '@/components/shared/content-container';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { SPORT_LABELS, playFormatLabel } from '@/lib/tournament-labels';
-import { tournamentProgress } from '@/lib/tournament-progress';
+import { SPORT_LABELS, playFormatLabel } from '@/lib/tournament/tournament-labels';
+import { tournamentProgress } from '@/lib/tournament/tournament-progress';
 import { Font, Colors, Radius, Spacing } from '@/constants/theme';
 import type { Tournament } from '@/types';
 

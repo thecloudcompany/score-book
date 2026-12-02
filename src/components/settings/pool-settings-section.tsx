@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import { GroupFormatFields } from '@/components/group-format-fields';
+import { GroupFormatFields } from '@/components/settings/group-format-fields';
 import {
   advancementForGroups,
   advancementLabel,
   knockoutPath,
   type PoolAdvancement,
-} from '@/lib/pool-rules';
+} from '@/lib/pools/pool-rules';
 import { s } from './pool-settings-section.styles';
 import type { Tournament, WildcardMetric } from '@/types';
 

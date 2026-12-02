@@ -23,7 +23,7 @@ import {
   updateTableTennisMatchParticipant,
   updatePickleballMatchParticipant,
   setMatchLive,
-} from '@/lib/db-operations';
+} from '@/lib/database/db-operations';
 import { badmintonSport } from '@/lib/sports/badminton';
 import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';

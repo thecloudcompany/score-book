@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { ModalSafeArea } from './modal-safe-area';
-import { AppInput } from '@/components/app-input';
+import { ModalSafeArea } from '@/components/shared/modal-safe-area';
+import { AppInput } from '@/components/shared/app-input';
 import { Colors } from '@/constants/theme';
 import { s } from './add-players-modal.styles';
 

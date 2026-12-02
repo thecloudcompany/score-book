@@ -4,8 +4,8 @@ import {
   getTableTennisMatches,
   getPickleballMatches,
   getParticipants,
-} from './db-operations';
-import { isByeMatch } from './knockout-standings';
+} from '@/lib/database/db-operations';
+import { isByeMatch } from '@/lib/standings/knockout-standings';
 import type { SportType, Match } from '@/types';
 
 export interface TournamentProgress {

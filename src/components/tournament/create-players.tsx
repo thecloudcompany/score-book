@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { X } from 'lucide-react-native';
-import { AppInput } from '@/components/app-input';
+import { AppInput } from '@/components/shared/app-input';
 import { Font, Colors, Radius, Spacing } from '@/constants/theme';
 
 interface CreatePlayersProps {

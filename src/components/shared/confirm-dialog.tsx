@@ -12,7 +12,7 @@ import {
 import { AlertTriangle, HelpCircle } from 'lucide-react-native';
 import { Font, Colors, Radius, Shadow, Spacing, Motion } from '@/constants/theme';
 import { useReducedMotionPreference } from '@/hooks/use-reduced-motion';
-import { ModalSafeArea } from './modal-safe-area';
+import { ModalSafeArea } from '@/components/shared/modal-safe-area';
 
 interface ConfirmDialogProps {
   visible: boolean;

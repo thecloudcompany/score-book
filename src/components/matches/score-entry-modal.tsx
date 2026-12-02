@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Modal, TextInput, ScrollView } from 'react-native';
 import { Minus, Plus, X } from 'lucide-react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
-import { ModalSafeArea } from './modal-safe-area';
+import { ModalSafeArea } from '@/components/shared/modal-safe-area';
 import { Colors } from '@/constants/theme';
 import { s } from './score-entry-modal.styles';
 import type { Sport, MatchFormat } from '@/types';

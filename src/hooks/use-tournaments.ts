@@ -21,9 +21,9 @@ import {
   updateTennisMatchParticipant,
   updateTableTennisMatchParticipant,
   updatePickleballMatchParticipant,
-} from '@/lib/db-operations';
-import { generateRoundRobin } from '@/lib/scheduler';
-import { generateKnockoutBracket } from '@/lib/bracket-generator';
+} from '@/lib/database/db-operations';
+import { generateRoundRobin } from '@/lib/pools/scheduler';
+import { generateKnockoutBracket } from '@/lib/tournament/bracket-generator';
 import { badmintonSport } from '@/lib/sports/badminton';
 import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';

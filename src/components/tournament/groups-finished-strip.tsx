@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { PressableScale } from './ui/pressable-scale';
-import { ConfirmDialog } from './confirm-dialog';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Font, Colors, Radius, Spacing } from '@/constants/theme';
-import type { NextStep, NextStepAction } from '@/lib/next-step';
+import type { NextStep, NextStepAction } from '@/lib/tournament/next-step';
 
 interface GroupsFinishedStripProps {
   roundLabel: string; // e.g. "semi-finals"

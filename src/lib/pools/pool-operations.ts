@@ -16,9 +16,9 @@ import {
   setTournamentPoolConfig,
   updateBadmintonMatchBracketLink,
   updateTournamentStatus,
-} from './db-operations';
-import { generateKnockoutBracket } from './bracket-generator';
-import { generateRoundRobin } from './scheduler';
+} from '@/lib/database/db-operations';
+import { generateKnockoutBracket } from '@/lib/tournament/bracket-generator';
+import { generateRoundRobin } from '@/lib/pools/scheduler';
 import {
   assignPools,
   newcomerPoolIndex,
@@ -27,7 +27,7 @@ import {
   settingsProblem,
   type PoolAdvancement,
 } from './pool-rules';
-import { createRng, randomSeed, shuffle } from './rng';
+import { createRng, randomSeed, shuffle } from '@/lib/tournament/rng';
 import { computePoolStandings, type PoolMatch, type PoolStandingRow } from './pool-standings';
 import { pickQualifiers, type QualifierPick } from './qualifiers';
 

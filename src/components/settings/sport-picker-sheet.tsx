@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Modal, StyleSheet } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { AppInput } from '@/components/app-input';
-import { ModalSafeArea } from './modal-safe-area';
+import { AppInput } from '@/components/shared/app-input';
+import { ModalSafeArea } from '@/components/shared/modal-safe-area';
 import { Font, Colors, Radius, Spacing } from '@/constants/theme';
-import { SPORT_LABELS } from '@/lib/tournament-labels';
+import { SPORT_LABELS } from '@/lib/tournament/tournament-labels';
 import type { SportType } from '@/types';
 
 // Each sport says its default scoring so the choice is made with the rule in view.
