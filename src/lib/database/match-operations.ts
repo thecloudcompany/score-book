@@ -59,9 +59,12 @@ interface MatchStorage {
   matchColumns: string;
   unitColumns: string;
   matchOrder: string;
+  unitCountColumn: string;
   unitNumberColumn: string;
   scoreAColumn: string;
   scoreBColumn: string;
+  maxScoreColumn: string;
+  defaultMaxScore: number;
   hasPoolId: boolean;
 }
 
@@ -72,9 +75,12 @@ const MATCH_STORAGE: Record<SportType, MatchStorage> = {
     matchColumns: 'id, tournament_id as tournamentId, participant_a_id as participantAId, participant_b_id as participantBId, game_point as gamePoint, best_of_games as bestOfGames, status, winner_id as winnerId, created_at as createdAt, round, bracket_position as bracketPosition, feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, pool_id as poolId, court',
     unitColumns: 'id, match_id as matchId, game_number as gameNumber, score_a as scoreA, score_b as scoreB',
     matchOrder: 'round, bracket_position, id',
+    unitCountColumn: 'best_of_games',
     unitNumberColumn: 'game_number',
     scoreAColumn: 'score_a',
     scoreBColumn: 'score_b',
+    maxScoreColumn: 'game_point',
+    defaultMaxScore: 21,
     hasPoolId: true,
   },
   tennis: {
@@ -83,9 +89,12 @@ const MATCH_STORAGE: Record<SportType, MatchStorage> = {
     matchColumns: 'id, tournament_id as tournamentId, participant_a_id as participantAId, participant_b_id as participantBId, sets_to_win as setsToWin, games_to_win_per_set as gamesToWinPerSet, status, winner_id as winnerId, created_at as createdAt, round, bracket_position as bracketPosition, feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, court',
     unitColumns: 'id, match_id as matchId, set_number as setNumber, games_a as gamesA, games_b as gamesB',
     matchOrder: 'round, bracket_position',
+    unitCountColumn: 'sets_to_win',
     unitNumberColumn: 'set_number',
     scoreAColumn: 'games_a',
     scoreBColumn: 'games_b',
+    maxScoreColumn: 'games_to_win_per_set',
+    defaultMaxScore: 6,
     hasPoolId: false,
   },
   table_tennis: {
@@ -94,9 +103,12 @@ const MATCH_STORAGE: Record<SportType, MatchStorage> = {
     matchColumns: 'id, tournament_id as tournamentId, participant_a_id as participantAId, participant_b_id as participantBId, game_point as gamePoint, best_of_games as bestOfGames, status, winner_id as winnerId, created_at as createdAt, round, bracket_position as bracketPosition, feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, court',
     unitColumns: 'id, match_id as matchId, game_number as gameNumber, score_a as scoreA, score_b as scoreB',
     matchOrder: 'round, bracket_position',
+    unitCountColumn: 'best_of_games',
     unitNumberColumn: 'game_number',
     scoreAColumn: 'score_a',
     scoreBColumn: 'score_b',
+    maxScoreColumn: 'game_point',
+    defaultMaxScore: 11,
     hasPoolId: false,
   },
   pickleball: {
@@ -105,9 +117,12 @@ const MATCH_STORAGE: Record<SportType, MatchStorage> = {
     matchColumns: 'id, tournament_id as tournamentId, participant_a_id as participantAId, participant_b_id as participantBId, game_point as gamePoint, best_of_games as bestOfGames, status, winner_id as winnerId, created_at as createdAt, round, bracket_position as bracketPosition, feeds_into_match_id as feedsIntoMatchId, feeds_into_slot as feedsIntoSlot, court',
     unitColumns: 'id, match_id as matchId, game_number as gameNumber, score_a as scoreA, score_b as scoreB',
     matchOrder: 'round, bracket_position',
+    unitCountColumn: 'best_of_games',
     unitNumberColumn: 'game_number',
     scoreAColumn: 'score_a',
     scoreBColumn: 'score_b',
+    maxScoreColumn: 'game_point',
+    defaultMaxScore: 11,
     hasPoolId: false,
   },
 };
@@ -218,6 +233,12 @@ export function getMatchesBySport(sport: SportType, tournamentId: number): Match
 }
 
 type MatchScoringUnits = BadmintonGame[] | TennisSet[] | TableTennisGame[] | PickleballGame[];
+
+interface MatchUnitScore {
+  unitNumber: number;
+  scoreA: number | null;
+  scoreB: number | null;
+}
 
 export function getMatchUnitsBySport(sport: 'badminton', matchId: number): BadmintonGame[];
 export function getMatchUnitsBySport(sport: 'tennis', matchId: number): TennisSet[];
@@ -445,44 +466,56 @@ export function updateTableTennisMatchStatus(
 
 // ─── Knockout Tournament Operations ──────────────────────────────────────────
 
-export function updateBadmintonMatchParticipant(
+function updateMatchParticipantBySport(
+  sport: SportType,
   matchId: number,
   slot: 'A' | 'B',
   participantId: number | null
 ) {
   const db = getDatabase();
+  const tables = MATCH_STORAGE[sport];
   const column = slot === 'A' ? 'participant_a_id' : 'participant_b_id';
   db.runSync(
-    `UPDATE badminton_matches SET ${column} = ? WHERE id = ?`,
+    `UPDATE ${tables.matchTable} SET ${column} = ? WHERE id = ?`,
     participantId,
     matchId
   );
 
-  // Create empty games if both participants are now known
-  const match = db.getFirstSync<BadmintonMatch>(
-    `SELECT id, participant_a_id as participantAId, participant_b_id as participantBId, best_of_games as bestOfGames
-     FROM badminton_matches WHERE id = ?`,
+  const match = db.getFirstSync<{
+    participantAId: number | null;
+    participantBId: number | null;
+    unitCount: number;
+  }>(
+    `SELECT participant_a_id as participantAId, participant_b_id as participantBId,
+            ${tables.unitCountColumn} as unitCount
+     FROM ${tables.matchTable} WHERE id = ?`,
     matchId
   );
 
-  if (match && match.participantAId !== null && match.participantBId !== null) {
-    // Check if games already exist
-    const existingGames = db.getAllSync(
-      'SELECT id FROM badminton_match_games WHERE match_id = ?',
-      matchId
-    );
+  if (!match || match.participantAId === null || match.participantBId === null) return;
 
-    if (existingGames.length === 0) {
-      // Create empty games
-      for (let i = 1; i <= match.bestOfGames; i++) {
-        db.runSync(
-          'INSERT INTO badminton_match_games (match_id, game_number) VALUES (?, ?)',
-          matchId,
-          i
-        );
-      }
-    }
+  const existingUnits = db.getAllSync(
+    `SELECT id FROM ${tables.unitTable} WHERE match_id = ?`,
+    matchId
+  );
+  if (existingUnits.length > 0) return;
+
+  const unitCount = sport === 'tennis' ? match.unitCount * 2 - 1 : match.unitCount;
+  for (let unitNumber = 1; unitNumber <= unitCount; unitNumber++) {
+    db.runSync(
+      `INSERT INTO ${tables.unitTable} (match_id, ${tables.unitNumberColumn}) VALUES (?, ?)`,
+      matchId,
+      unitNumber
+    );
   }
+}
+
+export function updateBadmintonMatchParticipant(
+  matchId: number,
+  slot: 'A' | 'B',
+  participantId: number | null
+) {
+  updateMatchParticipantBySport('badminton', matchId, slot, participantId);
 }
 
 export function updateTennisMatchParticipant(
@@ -490,68 +523,7 @@ export function updateTennisMatchParticipant(
   slot: 'A' | 'B',
   participantId: number | null
 ) {
-  const db = getDatabase();
-  const column = slot === 'A' ? 'participant_a_id' : 'participant_b_id';
-  db.runSync(
-    `UPDATE tennis_matches SET ${column} = ? WHERE id = ?`,
-    participantId,
-    matchId
-  );
-
-  // Create empty sets if both participants are now known
-  const match = db.getFirstSync<TennisMatch>(
-    `SELECT id, participant_a_id as participantAId, participant_b_id as participantBId, sets_to_win as setsToWin
-     FROM tennis_matches WHERE id = ?`,
-    matchId
-  );
-
-  if (match && match.participantAId !== null && match.participantBId !== null) {
-    // Check if sets already exist
-    const existingSets = db.getAllSync(
-      'SELECT id FROM tennis_match_sets WHERE match_id = ?',
-      matchId
-    );
-
-    if (existingSets.length === 0) {
-      // Create empty sets
-      const maxSets = match.setsToWin * 2 - 1;
-      for (let i = 1; i <= maxSets; i++) {
-        db.runSync(
-          'INSERT INTO tennis_match_sets (match_id, set_number) VALUES (?, ?)',
-          matchId,
-          i
-        );
-      }
-    }
-  }
-}
-
-export function updateBadmintonMatchBracketLink(
-  matchId: number,
-  feedsIntoMatchId: number,
-  feedsIntoSlot: 'A' | 'B'
-) {
-  const db = getDatabase();
-  db.runSync(
-    'UPDATE badminton_matches SET feeds_into_match_id = ?, feeds_into_slot = ? WHERE id = ?',
-    feedsIntoMatchId,
-    feedsIntoSlot,
-    matchId
-  );
-}
-
-export function updateTennisMatchBracketLink(
-  matchId: number,
-  feedsIntoMatchId: number,
-  feedsIntoSlot: 'A' | 'B'
-) {
-  const db = getDatabase();
-  db.runSync(
-    'UPDATE tennis_matches SET feeds_into_match_id = ?, feeds_into_slot = ? WHERE id = ?',
-    feedsIntoMatchId,
-    feedsIntoSlot,
-    matchId
-  );
+  updateMatchParticipantBySport('tennis', matchId, slot, participantId);
 }
 
 export function updateTableTennisMatchParticipant(
@@ -559,36 +531,47 @@ export function updateTableTennisMatchParticipant(
   slot: 'A' | 'B',
   participantId: number | null
 ) {
+  updateMatchParticipantBySport('table_tennis', matchId, slot, participantId);
+}
+
+export function updatePickleballMatchParticipant(
+  matchId: number,
+  slot: 'A' | 'B',
+  participantId: number | null
+) {
+  updateMatchParticipantBySport('pickleball', matchId, slot, participantId);
+}
+
+function updateMatchBracketLinkBySport(
+  sport: SportType,
+  matchId: number,
+  feedsIntoMatchId: number,
+  feedsIntoSlot: 'A' | 'B'
+) {
   const db = getDatabase();
-  const column = slot === 'A' ? 'participant_a_id' : 'participant_b_id';
   db.runSync(
-    `UPDATE table_tennis_matches SET ${column} = ? WHERE id = ?`,
-    participantId,
+    `UPDATE ${MATCH_STORAGE[sport].matchTable}
+     SET feeds_into_match_id = ?, feeds_into_slot = ? WHERE id = ?`,
+    feedsIntoMatchId,
+    feedsIntoSlot,
     matchId
   );
+}
 
-  const match = db.getFirstSync<TableTennisMatch>(
-    `SELECT id, participant_a_id as participantAId, participant_b_id as participantBId, best_of_games as bestOfGames
-     FROM table_tennis_matches WHERE id = ?`,
-    matchId
-  );
+export function updateBadmintonMatchBracketLink(
+  matchId: number,
+  feedsIntoMatchId: number,
+  feedsIntoSlot: 'A' | 'B'
+) {
+  updateMatchBracketLinkBySport('badminton', matchId, feedsIntoMatchId, feedsIntoSlot);
+}
 
-  if (match && match.participantAId !== null && match.participantBId !== null) {
-    const existingGames = db.getAllSync(
-      'SELECT id FROM table_tennis_match_games WHERE match_id = ?',
-      matchId
-    );
-
-    if (existingGames.length === 0) {
-      for (let i = 1; i <= match.bestOfGames; i++) {
-        db.runSync(
-          'INSERT INTO table_tennis_match_games (match_id, game_number) VALUES (?, ?)',
-          matchId,
-          i
-        );
-      }
-    }
-  }
+export function updateTennisMatchBracketLink(
+  matchId: number,
+  feedsIntoMatchId: number,
+  feedsIntoSlot: 'A' | 'B'
+) {
+  updateMatchBracketLinkBySport('tennis', matchId, feedsIntoMatchId, feedsIntoSlot);
 }
 
 export function updateTableTennisMatchBracketLink(
@@ -596,13 +579,15 @@ export function updateTableTennisMatchBracketLink(
   feedsIntoMatchId: number,
   feedsIntoSlot: 'A' | 'B'
 ) {
-  const db = getDatabase();
-  db.runSync(
-    'UPDATE table_tennis_matches SET feeds_into_match_id = ?, feeds_into_slot = ? WHERE id = ?',
-    feedsIntoMatchId,
-    feedsIntoSlot,
-    matchId
-  );
+  updateMatchBracketLinkBySport('table_tennis', matchId, feedsIntoMatchId, feedsIntoSlot);
+}
+
+export function updatePickleballMatchBracketLink(
+  matchId: number,
+  feedsIntoMatchId: number,
+  feedsIntoSlot: 'A' | 'B'
+) {
+  updateMatchBracketLinkBySport('pickleball', matchId, feedsIntoMatchId, feedsIntoSlot);
 }
 
 // ─── Pickleball Matches ──────────────────────────────────────────────────────
@@ -653,105 +638,32 @@ export function updatePickleballMatchStatus(
   updateMatchStatusBySport('pickleball', matchId, status, winnerId);
 }
 
-export function updatePickleballMatchParticipant(
-  matchId: number,
-  slot: 'A' | 'B',
-  participantId: number | null
-) {
-  const db = getDatabase();
-  const column = slot === 'A' ? 'participant_a_id' : 'participant_b_id';
-  db.runSync(
-    `UPDATE pickleball_matches SET ${column} = ? WHERE id = ?`,
-    participantId,
-    matchId
-  );
-
-  const match = db.getFirstSync<PickleballMatch>(
-    `SELECT id, participant_a_id as participantAId, participant_b_id as participantBId, best_of_games as bestOfGames
-     FROM pickleball_matches WHERE id = ?`,
-    matchId
-  );
-
-  if (match && match.participantAId !== null && match.participantBId !== null) {
-    const existingGames = db.getAllSync(
-      'SELECT id FROM pickleball_match_games WHERE match_id = ?',
-      matchId
-    );
-
-    if (existingGames.length === 0) {
-      for (let i = 1; i <= match.bestOfGames; i++) {
-        db.runSync(
-          'INSERT INTO pickleball_match_games (match_id, game_number) VALUES (?, ?)',
-          matchId,
-          i
-        );
-      }
-    }
-  }
-}
-
-export function updatePickleballMatchBracketLink(
-  matchId: number,
-  feedsIntoMatchId: number,
-  feedsIntoSlot: 'A' | 'B'
-) {
-  const db = getDatabase();
-  db.runSync(
-    'UPDATE pickleball_matches SET feeds_into_match_id = ?, feeds_into_slot = ? WHERE id = ?',
-    feedsIntoMatchId,
-    feedsIntoSlot,
-    matchId
-  );
-}
-
 // ─── Tournament Format & Score Reset Operations ────────────────────────────
 
 export function hasTournamentScores(tournamentId: number, sport: SportType): boolean {
-  if (sport === 'badminton') {
-    const matches = getBadmintonMatches(tournamentId);
-    for (const match of matches) {
-      const games = getBadmintonGames(match.id);
-      if (games.some((g) => g.scoreA !== null || g.scoreB !== null)) return true;
-    }
-    return false;
-  } else if (sport === 'tennis') {
-    const matches = getTennisMatches(tournamentId);
-    for (const match of matches) {
-      const sets = getTennisSets(match.id);
-      if (sets.some((s) => s.gamesA !== null || s.gamesB !== null)) return true;
-    }
-    return false;
-  } else if (sport === 'table_tennis') {
-    const matches = getTableTennisMatches(tournamentId);
-    for (const match of matches) {
-      const games = getTableTennisGames(match.id);
-      if (games.some((g) => g.scoreA !== null || g.scoreB !== null)) return true;
-    }
-    return false;
-  } else {
-    const matches = getPickleballMatches(tournamentId);
-    for (const match of matches) {
-      const games = getPickleballGames(match.id);
-      if (games.some((g) => g.scoreA !== null || g.scoreB !== null)) return true;
-    }
-    return false;
+  const tables = MATCH_STORAGE[sport];
+  const db = getDatabase();
+
+  for (const match of getMatchesBySport(sport, tournamentId)) {
+    const units = db.getAllSync<{ scoreA: number | null; scoreB: number | null }>(
+      `SELECT ${tables.scoreAColumn} as scoreA, ${tables.scoreBColumn} as scoreB
+       FROM ${tables.unitTable} WHERE match_id = ?`,
+      match.id
+    );
+    if (units.some((unit) => unit.scoreA !== null || unit.scoreB !== null)) return true;
   }
+
+  return false;
 }
 
 export function getTournamentMaxScore(tournamentId: number, sport: SportType): number {
-  if (sport === 'badminton') {
-    const matches = getBadmintonMatches(tournamentId);
-    return matches.length > 0 ? matches[0].gamePoint : 21;
-  } else if (sport === 'tennis') {
-    const matches = getTennisMatches(tournamentId);
-    return matches.length > 0 ? matches[0].gamesToWinPerSet : 6;
-  } else if (sport === 'table_tennis') {
-    const matches = getTableTennisMatches(tournamentId);
-    return matches.length > 0 ? matches[0].gamePoint : 11;
-  } else {
-    const matches = getPickleballMatches(tournamentId);
-    return matches.length > 0 ? matches[0].gamePoint : 11;
-  }
+  const tables = MATCH_STORAGE[sport];
+  const match = getDatabase().getFirstSync<{ maxScore: number }>(
+    `SELECT ${tables.maxScoreColumn} as maxScore FROM ${tables.matchTable}
+     WHERE tournament_id = ? ORDER BY ${tables.matchOrder}`,
+    tournamentId
+  );
+  return match?.maxScore ?? tables.defaultMaxScore;
 }
 
 function resetTournamentScores(
@@ -759,180 +671,66 @@ function resetTournamentScores(
   sport: SportType,
   tournamentType: TournamentType
 ): void {
-  if (sport === 'badminton') {
-    const matches = getBadmintonMatches(tournamentId);
-    for (const match of matches) {
-      const games = getBadmintonGames(match.id);
-      for (const game of games) {
-        if (game.scoreA !== null || game.scoreB !== null) {
-          updateBadmintonGame(match.id, game.gameNumber, null, null);
-        }
-      }
-      if (tournamentType === 'round_robin') {
-        updateBadmintonMatchStatus(match.id, 'upcoming', null);
-      } else {
-        if (match.round === 1 && match.participantBId === null) {
-          updateBadmintonMatchStatus(match.id, 'completed', match.participantAId);
-        } else {
-          updateBadmintonMatchStatus(match.id, 'upcoming', null);
-        }
+  const tables = MATCH_STORAGE[sport];
+  const db = getDatabase();
+  const matches = getMatchesBySport(sport, tournamentId);
+
+  for (const match of matches) {
+    const units = db.getAllSync<MatchUnitScore>(
+      `SELECT ${tables.unitNumberColumn} as unitNumber, ${tables.scoreAColumn} as scoreA,
+              ${tables.scoreBColumn} as scoreB
+       FROM ${tables.unitTable} WHERE match_id = ? ORDER BY ${tables.unitNumberColumn}`,
+      match.id
+    );
+    for (const unit of units) {
+      if (unit.scoreA !== null || unit.scoreB !== null) {
+        updateMatchUnitBySport(sport, match.id, unit.unitNumber, null, null);
       }
     }
 
-    if (tournamentType === 'knockout') {
-      const byeWinnersByConsumer = new Map<number, { slot: 'A' | 'B'; winnerId: number }>();
-      for (const m of matches) {
-        if (m.round === 1 && m.participantBId === null && m.participantAId !== null) {
-          if (m.feedsIntoMatchId != null && m.feedsIntoSlot != null) {
-            byeWinnersByConsumer.set(m.feedsIntoMatchId, {
-              slot: m.feedsIntoSlot,
-              winnerId: m.participantAId,
-            });
-          }
-        }
-      }
-      for (const m of matches) {
-        if ((m.round || 1) > 1) {
-          const byeAdv = byeWinnersByConsumer.get(m.id);
-          const slotA = byeAdv?.slot === 'A' ? byeAdv.winnerId : null;
-          const slotB = byeAdv?.slot === 'B' ? byeAdv.winnerId : null;
-          updateBadmintonMatchParticipant(m.id, 'A', slotA);
-          updateBadmintonMatchParticipant(m.id, 'B', slotB);
-        }
-      }
-    } else if (tournamentType === 'round_robin') {
-      // Pool knockouts keep round one; later rounds refill from results.
-      for (const m of matches) {
-        if ((m.round || 1) > 1) {
-          updateBadmintonMatchParticipant(m.id, 'A', null);
-          updateBadmintonMatchParticipant(m.id, 'B', null);
-        }
-      }
-    }
-  } else if (sport === 'tennis') {
-    const matches = getTennisMatches(tournamentId);
+    const isBye =
+      tournamentType !== 'round_robin' &&
+      match.round === 1 &&
+      match.participantBId === null;
+    updateMatchStatusBySport(
+      sport,
+      match.id,
+      isBye ? 'completed' : 'upcoming',
+      isBye ? match.participantAId : null
+    );
+  }
+
+  if (tournamentType === 'knockout') {
+    const byeWinnersByConsumer = new Map<number, { slot: 'A' | 'B'; winnerId: number }>();
     for (const match of matches) {
-      const sets = getTennisSets(match.id);
-      for (const set of sets) {
-        if (set.gamesA !== null || set.gamesB !== null) {
-          updateTennisSet(match.id, set.setNumber, null, null);
-        }
-      }
-      if (tournamentType === 'round_robin') {
-        updateTennisMatchStatus(match.id, 'upcoming', null);
-      } else {
-        if (match.round === 1 && match.participantBId === null) {
-          updateTennisMatchStatus(match.id, 'completed', match.participantAId);
-        } else {
-          updateTennisMatchStatus(match.id, 'upcoming', null);
-        }
+      if (
+        match.round === 1 &&
+        match.participantBId === null &&
+        match.participantAId !== null &&
+        match.feedsIntoMatchId != null &&
+        match.feedsIntoSlot != null
+      ) {
+        byeWinnersByConsumer.set(match.feedsIntoMatchId, {
+          slot: match.feedsIntoSlot,
+          winnerId: match.participantAId,
+        });
       }
     }
 
-    if (tournamentType === 'knockout') {
-      const byeWinnersByConsumer = new Map<number, { slot: 'A' | 'B'; winnerId: number }>();
-      for (const m of matches) {
-        if (m.round === 1 && m.participantBId === null && m.participantAId !== null) {
-          if (m.feedsIntoMatchId != null && m.feedsIntoSlot != null) {
-            byeWinnersByConsumer.set(m.feedsIntoMatchId, {
-              slot: m.feedsIntoSlot,
-              winnerId: m.participantAId,
-            });
-          }
-        }
-      }
-      for (const m of matches) {
-        if ((m.round || 1) > 1) {
-          const byeAdv = byeWinnersByConsumer.get(m.id);
-          const slotA = byeAdv?.slot === 'A' ? byeAdv.winnerId : null;
-          const slotB = byeAdv?.slot === 'B' ? byeAdv.winnerId : null;
-          updateTennisMatchParticipant(m.id, 'A', slotA);
-          updateTennisMatchParticipant(m.id, 'B', slotB);
-        }
-      }
-    }
-  } else if (sport === 'table_tennis') {
-    const matches = getTableTennisMatches(tournamentId);
     for (const match of matches) {
-      const games = getTableTennisGames(match.id);
-      for (const game of games) {
-        if (game.scoreA !== null || game.scoreB !== null) {
-          updateTableTennisGame(match.id, game.gameNumber, null, null);
-        }
-      }
-      if (tournamentType === 'round_robin') {
-        updateTableTennisMatchStatus(match.id, 'upcoming', null);
-      } else {
-        if (match.round === 1 && match.participantBId === null) {
-          updateTableTennisMatchStatus(match.id, 'completed', match.participantAId);
-        } else {
-          updateTableTennisMatchStatus(match.id, 'upcoming', null);
-        }
+      if ((match.round || 1) > 1) {
+        const byeAdvance = byeWinnersByConsumer.get(match.id);
+        const participantAId = byeAdvance?.slot === 'A' ? byeAdvance.winnerId : null;
+        const participantBId = byeAdvance?.slot === 'B' ? byeAdvance.winnerId : null;
+        updateMatchParticipantBySport(sport, match.id, 'A', participantAId);
+        updateMatchParticipantBySport(sport, match.id, 'B', participantBId);
       }
     }
-
-    if (tournamentType === 'knockout') {
-      const byeWinnersByConsumer = new Map<number, { slot: 'A' | 'B'; winnerId: number }>();
-      for (const m of matches) {
-        if (m.round === 1 && m.participantBId === null && m.participantAId !== null) {
-          if (m.feedsIntoMatchId != null && m.feedsIntoSlot != null) {
-            byeWinnersByConsumer.set(m.feedsIntoMatchId, {
-              slot: m.feedsIntoSlot,
-              winnerId: m.participantAId,
-            });
-          }
-        }
-      }
-      for (const m of matches) {
-        if ((m.round || 1) > 1) {
-          const byeAdv = byeWinnersByConsumer.get(m.id);
-          const slotA = byeAdv?.slot === 'A' ? byeAdv.winnerId : null;
-          const slotB = byeAdv?.slot === 'B' ? byeAdv.winnerId : null;
-          updateTableTennisMatchParticipant(m.id, 'A', slotA);
-          updateTableTennisMatchParticipant(m.id, 'B', slotB);
-        }
-      }
-    }
-  } else {
-    const matches = getPickleballMatches(tournamentId);
+  } else if (sport === 'badminton' && tournamentType === 'round_robin') {
     for (const match of matches) {
-      const games = getPickleballGames(match.id);
-      for (const game of games) {
-        if (game.scoreA !== null || game.scoreB !== null) {
-          updatePickleballGame(match.id, game.gameNumber, null, null);
-        }
-      }
-      if (tournamentType === 'round_robin') {
-        updatePickleballMatchStatus(match.id, 'upcoming', null);
-      } else {
-        if (match.round === 1 && match.participantBId === null) {
-          updatePickleballMatchStatus(match.id, 'completed', match.participantAId);
-        } else {
-          updatePickleballMatchStatus(match.id, 'upcoming', null);
-        }
-      }
-    }
-
-    if (tournamentType === 'knockout') {
-      const byeWinnersByConsumer = new Map<number, { slot: 'A' | 'B'; winnerId: number }>();
-      for (const m of matches) {
-        if (m.round === 1 && m.participantBId === null && m.participantAId !== null) {
-          if (m.feedsIntoMatchId != null && m.feedsIntoSlot != null) {
-            byeWinnersByConsumer.set(m.feedsIntoMatchId, {
-              slot: m.feedsIntoSlot,
-              winnerId: m.participantAId,
-            });
-          }
-        }
-      }
-      for (const m of matches) {
-        if ((m.round || 1) > 1) {
-          const byeAdv = byeWinnersByConsumer.get(m.id);
-          const slotA = byeAdv?.slot === 'A' ? byeAdv.winnerId : null;
-          const slotB = byeAdv?.slot === 'B' ? byeAdv.winnerId : null;
-          updatePickleballMatchParticipant(m.id, 'A', slotA);
-          updatePickleballMatchParticipant(m.id, 'B', slotB);
-        }
+      if ((match.round || 1) > 1) {
+        updateMatchParticipantBySport(sport, match.id, 'A', null);
+        updateMatchParticipantBySport(sport, match.id, 'B', null);
       }
     }
   }
@@ -948,32 +746,12 @@ export function updateTournamentMaxScore(
   resetScores: boolean
 ): void {
   const db = getDatabase();
-
-  if (sport === 'badminton') {
-    db.runSync(
-      'UPDATE badminton_matches SET game_point = ? WHERE tournament_id = ?',
-      newMaxScore,
-      tournamentId
-    );
-  } else if (sport === 'tennis') {
-    db.runSync(
-      'UPDATE tennis_matches SET games_to_win_per_set = ? WHERE tournament_id = ?',
-      newMaxScore,
-      tournamentId
-    );
-  } else if (sport === 'table_tennis') {
-    db.runSync(
-      'UPDATE table_tennis_matches SET game_point = ? WHERE tournament_id = ?',
-      newMaxScore,
-      tournamentId
-    );
-  } else {
-    db.runSync(
-      'UPDATE pickleball_matches SET game_point = ? WHERE tournament_id = ?',
-      newMaxScore,
-      tournamentId
-    );
-  }
+  const tables = MATCH_STORAGE[sport];
+  db.runSync(
+    `UPDATE ${tables.matchTable} SET ${tables.maxScoreColumn} = ? WHERE tournament_id = ?`,
+    newMaxScore,
+    tournamentId
+  );
 
   if (resetScores) {
     resetTournamentScores(tournamentId, sport, tournamentType);
