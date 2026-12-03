@@ -52,7 +52,11 @@ class WebDatabase {
   }
 
   private nextId(table: string): number {
-    const id = (this.sequences[table] ?? 0) + 1;
+    const maxExistingId = (this.tables[table] ?? []).reduce(
+      (maxId, row) => Math.max(maxId, Number(row.id) || 0),
+      0
+    );
+    const id = Math.max(this.sequences[table] ?? 0, maxExistingId) + 1;
     this.sequences[table] = id;
     return id;
   }
