@@ -1,12 +1,9 @@
 import {
-  getBadmintonMatches,
-  getTennisMatches,
-  getTableTennisMatches,
-  getPickleballMatches,
+  getMatchesBySport,
   getParticipants,
 } from '@/lib/database/db-operations';
 import { isByeMatch } from '@/lib/standings/knockout-standings';
-import type { SportType, Match } from '@/types';
+import type { SportType } from '@/types';
 
 export interface TournamentProgress {
   players: number;
@@ -15,18 +12,9 @@ export interface TournamentProgress {
   live: number;
 }
 
-function matchesFor(tournamentId: number, sport: SportType): Match[] {
-  switch (sport) {
-    case 'badminton': return getBadmintonMatches(tournamentId);
-    case 'tennis': return getTennisMatches(tournamentId);
-    case 'table_tennis': return getTableTennisMatches(tournamentId);
-    default: return getPickleballMatches(tournamentId);
-  }
-}
-
 // Counts for the home list and the settings screen. Reads only; no scoring logic here.
 export function tournamentProgress(tournamentId: number, sport: SportType): TournamentProgress {
-  const real = matchesFor(tournamentId, sport).filter((m) => !isByeMatch(m));
+  const real = getMatchesBySport(sport, tournamentId).filter((m) => !isByeMatch(m));
   return {
     players: getParticipants(tournamentId).length,
     total: real.length,

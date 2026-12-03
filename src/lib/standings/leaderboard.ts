@@ -1,7 +1,7 @@
-import type { LeaderboardEntry, Participant, BadmintonMatch, BadmintonGame, TennisMatch, TennisSet, TableTennisMatch, TableTennisGame, PickleballMatch, PickleballGame } from '@/types';
+import type { LeaderboardEntry, Match, Participant, ScoringUnit, BadmintonMatch, BadmintonGame, TennisMatch, TennisSet, TableTennisMatch, TableTennisGame, PickleballMatch, PickleballGame } from '@/types';
 
 interface MatchWithUnits {
-  match: BadmintonMatch | TennisMatch;
+  match: Match;
   units: { scoreA: number | null; scoreB: number | null }[];
   winsNeeded: number;
 }
@@ -108,21 +108,35 @@ function calculateStats(
   return sorted;
 }
 
+function calculateLeaderboard<M extends Match, U extends { matchId: number }>(
+  matches: M[],
+  units: U[],
+  participants: Participant[],
+  winsNeededFor: (match: M) => number,
+  normalizeUnit: (unit: U) => ScoringUnit
+): LeaderboardEntry[] {
+  const matchUnits = matches.map((match) => ({
+    match,
+    winsNeeded: winsNeededFor(match),
+    units: units
+      .filter((unit) => unit.matchId === match.id)
+      .map(normalizeUnit)
+      .sort((a, b) => a.unitNumber - b.unitNumber)
+      .map(({ scoreA, scoreB }) => ({ scoreA, scoreB })),
+  }));
+
+  return calculateStats(matchUnits, participants);
+}
+
 export function calculateBadmintonLeaderboard(
   matches: BadmintonMatch[],
   games: BadmintonGame[],
   participants: Participant[]
 ): LeaderboardEntry[] {
-  const matchUnits = matches.map((match) => ({
-    match,
-    winsNeeded: Math.ceil((match.bestOfGames ?? 3) / 2),
-    units: games
-      .filter((g) => g.matchId === match.id)
-      .sort((a, b) => a.gameNumber - b.gameNumber)
-      .map((g) => ({ scoreA: g.scoreA, scoreB: g.scoreB })),
-  }));
-
-  return calculateStats(matchUnits, participants);
+  return calculateLeaderboard(matches, games, participants,
+    (match) => Math.ceil((match.bestOfGames ?? 3) / 2),
+    (game) => ({ unitNumber: game.gameNumber, scoreA: game.scoreA, scoreB: game.scoreB })
+  );
 }
 
 export function calculateTennisLeaderboard(
@@ -130,16 +144,10 @@ export function calculateTennisLeaderboard(
   sets: TennisSet[],
   participants: Participant[]
 ): LeaderboardEntry[] {
-  const matchUnits = matches.map((match) => ({
-    match,
-    winsNeeded: match.setsToWin,
-    units: sets
-      .filter((s) => s.matchId === match.id)
-      .sort((a, b) => a.setNumber - b.setNumber)
-      .map((s) => ({ scoreA: s.gamesA, scoreB: s.gamesB })),
-  }));
-
-  return calculateStats(matchUnits, participants);
+  return calculateLeaderboard(matches, sets, participants,
+    (match) => match.setsToWin,
+    (set) => ({ unitNumber: set.setNumber, scoreA: set.gamesA, scoreB: set.gamesB })
+  );
 }
 
 export function calculateTableTennisLeaderboard(
@@ -147,16 +155,10 @@ export function calculateTableTennisLeaderboard(
   games: TableTennisGame[],
   participants: Participant[]
 ): LeaderboardEntry[] {
-  const matchUnits = matches.map((match) => ({
-    match,
-    winsNeeded: Math.ceil((match.bestOfGames ?? 3) / 2),
-    units: games
-      .filter((g) => g.matchId === match.id)
-      .sort((a, b) => a.gameNumber - b.gameNumber)
-      .map((g) => ({ scoreA: g.scoreA, scoreB: g.scoreB })),
-  }));
-
-  return calculateStats(matchUnits, participants);
+  return calculateLeaderboard(matches, games, participants,
+    (match) => Math.ceil((match.bestOfGames ?? 3) / 2),
+    (game) => ({ unitNumber: game.gameNumber, scoreA: game.scoreA, scoreB: game.scoreB })
+  );
 }
 
 export function calculatePickleballLeaderboard(
@@ -164,14 +166,8 @@ export function calculatePickleballLeaderboard(
   games: PickleballGame[],
   participants: Participant[]
 ): LeaderboardEntry[] {
-  const matchUnits = matches.map((match) => ({
-    match,
-    winsNeeded: Math.ceil((match.bestOfGames ?? 3) / 2),
-    units: games
-      .filter((g) => g.matchId === match.id)
-      .sort((a, b) => a.gameNumber - b.gameNumber)
-      .map((g) => ({ scoreA: g.scoreA, scoreB: g.scoreB })),
-  }));
-
-  return calculateStats(matchUnits, participants);
+  return calculateLeaderboard(matches, games, participants,
+    (match) => Math.ceil((match.bestOfGames ?? 3) / 2),
+    (game) => ({ unitNumber: game.gameNumber, scoreA: game.scoreA, scoreB: game.scoreB })
+  );
 }
