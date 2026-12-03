@@ -31,6 +31,45 @@ import { pickleballSport } from '@/lib/sports/pickleball';
 import { useTournamentStore } from '@/stores/tournament-store';
 import type { SportType, TournamentType, ByeConfig } from '@/types';
 
+function createMatchForSport(
+  sport: SportType,
+  tournamentId: number,
+  participantAId: number | null,
+  participantBId: number | null,
+  format: Record<string, number>,
+  options: { round?: number; bracketPosition?: number } = {}
+) {
+  if (sport === 'tennis') {
+    return createTennisMatch(
+      tournamentId,
+      participantAId,
+      participantBId,
+      Math.ceil((format.setsToWin ?? 3) / 2),
+      format.gamesToWinPerSet ?? tennisSport.defaultFormat.gamesToWinPerSet,
+      options
+    );
+  }
+
+  const gamePoint = format.gamePoint ?? (
+    sport === 'badminton' ? badmintonSport.defaultFormat.gamePoint
+      : sport === 'table_tennis' ? tableTennisSport.defaultFormat.gamePoint
+        : pickleballSport.defaultFormat.gamePoint
+  );
+  const bestOfGames = format.bestOfGames ?? (
+    sport === 'badminton' ? badmintonSport.defaultFormat.bestOfGames
+      : sport === 'table_tennis' ? tableTennisSport.defaultFormat.bestOfGames
+        : pickleballSport.defaultFormat.bestOfGames
+  );
+
+  if (sport === 'badminton') {
+    return createBadmintonMatch(tournamentId, participantAId, participantBId, gamePoint, bestOfGames, options);
+  }
+  if (sport === 'table_tennis') {
+    return createTableTennisMatch(tournamentId, participantAId, participantBId, gamePoint, bestOfGames, options);
+  }
+  return createPickleballMatch(tournamentId, participantAId, participantBId, gamePoint, bestOfGames, options);
+}
+
 export function useTournamentActions() {
   const setTournaments = useTournamentStore((state) => state.setTournaments);
   const setLoading = useTournamentStore((state) => state.setLoading);
@@ -76,41 +115,7 @@ export function useTournamentActions() {
 
         // Create matches
         for (const [aId, bId] of pairings) {
-          if (sport === 'badminton') {
-            createBadmintonMatch(
-              tournament.id,
-              aId,
-              bId,
-              format.gamePoint ?? badmintonSport.defaultFormat.gamePoint,
-              format.bestOfGames ?? badmintonSport.defaultFormat.bestOfGames
-            );
-          } else if (sport === 'table_tennis') {
-            createTableTennisMatch(
-              tournament.id,
-              aId,
-              bId,
-              format.gamePoint ?? tableTennisSport.defaultFormat.gamePoint,
-              format.bestOfGames ?? tableTennisSport.defaultFormat.bestOfGames
-            );
-          } else if (sport === 'pickleball') {
-            createPickleballMatch(
-              tournament.id,
-              aId,
-              bId,
-              format.gamePoint ?? pickleballSport.defaultFormat.gamePoint,
-              format.bestOfGames ?? pickleballSport.defaultFormat.bestOfGames
-            );
-          } else {
-            // form.setsToWin is "best of N" (1, 3, 5); storage is "first to N wins"
-            const setsToWin = Math.ceil((format.setsToWin ?? 3) / 2);
-            createTennisMatch(
-              tournament.id,
-              aId,
-              bId,
-              setsToWin,
-              format.gamesToWinPerSet ?? tennisSport.defaultFormat.gamesToWinPerSet
-            );
-          }
+          createMatchForSport(sport, tournament.id, aId, bId, format);
         }
       } else {
         // Generate knockout bracket
@@ -129,64 +134,15 @@ export function useTournamentActions() {
         // Create all matches first (without bracket links)
         const createdMatchIds: number[] = [];
         for (const bracketMatch of bracketMatches) {
-          let matchId: number;
-          
-          if (sport === 'badminton') {
-            const match = createBadmintonMatch(
-              tournament.id,
-              bracketMatch.participantAId,
-              bracketMatch.participantBId,
-              format.gamePoint ?? badmintonSport.defaultFormat.gamePoint,
-              format.bestOfGames ?? badmintonSport.defaultFormat.bestOfGames,
-              {
-                round: bracketMatch.round,
-                bracketPosition: bracketMatch.bracketPosition,
-              }
-            );
-            matchId = match.id;
-          } else if (sport === 'table_tennis') {
-            const match = createTableTennisMatch(
-              tournament.id,
-              bracketMatch.participantAId,
-              bracketMatch.participantBId,
-              format.gamePoint ?? tableTennisSport.defaultFormat.gamePoint,
-              format.bestOfGames ?? tableTennisSport.defaultFormat.bestOfGames,
-              {
-                round: bracketMatch.round,
-                bracketPosition: bracketMatch.bracketPosition,
-              }
-            );
-            matchId = match.id;
-          } else if (sport === 'pickleball') {
-            const match = createPickleballMatch(
-              tournament.id,
-              bracketMatch.participantAId,
-              bracketMatch.participantBId,
-              format.gamePoint ?? pickleballSport.defaultFormat.gamePoint,
-              format.bestOfGames ?? pickleballSport.defaultFormat.bestOfGames,
-              {
-                round: bracketMatch.round,
-                bracketPosition: bracketMatch.bracketPosition,
-              }
-            );
-            matchId = match.id;
-          } else {
-            const setsToWin = Math.ceil((format.setsToWin ?? 3) / 2);
-            const match = createTennisMatch(
-              tournament.id,
-              bracketMatch.participantAId,
-              bracketMatch.participantBId,
-              setsToWin,
-              format.gamesToWinPerSet ?? tennisSport.defaultFormat.gamesToWinPerSet,
-              {
-                round: bracketMatch.round,
-                bracketPosition: bracketMatch.bracketPosition,
-              }
-            );
-            matchId = match.id;
-          }
-          
-          createdMatchIds.push(matchId);
+          const match = createMatchForSport(
+            sport,
+            tournament.id,
+            bracketMatch.participantAId,
+            bracketMatch.participantBId,
+            format,
+            { round: bracketMatch.round, bracketPosition: bracketMatch.bracketPosition }
+          );
+          createdMatchIds.push(match.id);
         }
 
         // Update bracket links now that all matches have IDs

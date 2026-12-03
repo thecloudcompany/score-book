@@ -1,21 +1,9 @@
 import { useCallback } from 'react';
 import {
-  getBadmintonMatches,
-  getBadmintonGames,
-  updateBadmintonGame,
-  updateBadmintonMatchStatus,
-  getTennisMatches,
-  getTennisSets,
-  updateTennisSet,
-  updateTennisMatchStatus,
-  getTableTennisMatches,
-  getTableTennisGames,
-  updateTableTennisGame,
-  updateTableTennisMatchStatus,
-  getPickleballMatches,
-  getPickleballGames,
-  updatePickleballGame,
-  updatePickleballMatchStatus,
+  getMatchesBySport,
+  getMatchUnitsBySport,
+  updateMatchUnitBySport,
+  updateMatchStatusBySport,
   getParticipants,
   updateTournamentStatus,
   updateBadmintonMatchParticipant,
@@ -29,7 +17,21 @@ import { tennisSport } from '@/lib/sports/tennis';
 import { tableTennisSport } from '@/lib/sports/table-tennis';
 import { pickleballSport } from '@/lib/sports/pickleball';
 import { EMPTY_MATCH_DATA, useTournamentStore } from '@/stores/tournament-store';
-import type { BadmintonMatch, BadmintonGame, TennisMatch, TennisSet, TableTennisMatch, TableTennisGame, PickleballMatch, PickleballGame, MatchStatus, SportType, PoolStage } from '@/types';
+import type {
+  BadmintonGame,
+  BadmintonMatch,
+  MatchStatus,
+  PickleballGame,
+  PickleballMatch,
+  PoolStage,
+  SportType,
+  TableTennisGame,
+  TableTennisMatch,
+  TennisMatch,
+  TennisSet,
+} from '@/types';
+
+type MatchUnits = BadmintonGame[] | TennisSet[] | TableTennisGame[] | PickleballGame[];
 
 export function useMatches(tournamentId: number, sport: SportType, stage: PoolStage | null = null) {
   const matches = useTournamentStore((state) => state.matchDataByTournament[tournamentId]?.matches ?? EMPTY_MATCH_DATA.matches);
@@ -41,41 +43,10 @@ export function useMatches(tournamentId: number, sport: SportType, stage: PoolSt
   const refresh = useCallback(() => {
     const participantList = getParticipants(tournamentId);
     const participants = participantList.map((p) => ({ id: p.id, name: p.name }));
-    let matchList: (BadmintonMatch | TennisMatch | TableTennisMatch | PickleballMatch)[];
-    let unitsMap: Record<number, BadmintonGame[] | TennisSet[] | TableTennisGame[] | PickleballGame[]>;
-
-    if (sport === 'badminton') {
-      matchList = getBadmintonMatches(tournamentId);
-
-      const badmintonUnits: Record<number, BadmintonGame[]> = {};
-      for (const match of matchList) {
-        badmintonUnits[match.id] = getBadmintonGames(match.id);
-      }
-      unitsMap = badmintonUnits;
-    } else if (sport === 'tennis') {
-      matchList = getTennisMatches(tournamentId);
-
-      const tennisUnits: Record<number, TennisSet[]> = {};
-      for (const match of matchList) {
-        tennisUnits[match.id] = getTennisSets(match.id);
-      }
-      unitsMap = tennisUnits;
-    } else if (sport === 'table_tennis') {
-      matchList = getTableTennisMatches(tournamentId);
-
-      const tableTennisUnits: Record<number, TableTennisGame[]> = {};
-      for (const match of matchList) {
-        tableTennisUnits[match.id] = getTableTennisGames(match.id);
-      }
-      unitsMap = tableTennisUnits;
-    } else {
-      matchList = getPickleballMatches(tournamentId);
-
-      const pickleballUnits: Record<number, PickleballGame[]> = {};
-      for (const match of matchList) {
-        pickleballUnits[match.id] = getPickleballGames(match.id);
-      }
-      unitsMap = pickleballUnits;
+    const matchList = getMatchesBySport(sport, tournamentId);
+    const unitsMap: Record<number, MatchUnits> = {};
+    for (const match of matchList) {
+      unitsMap[match.id] = getMatchUnitsBySport(sport, match.id);
     }
     setMatchData(tournamentId, { matches: matchList, units: unitsMap, participants });
   }, [tournamentId, sport, setMatchData]);
@@ -85,22 +56,10 @@ export function useMatches(tournamentId: number, sport: SportType, stage: PoolSt
       // Pool results are final once the knockout is set.
       if (stage === 'knockout' && matches.find((m) => m.id === matchId)?.poolId != null) return;
 
-      if (sport === 'badminton') {
-        updateBadmintonGame(matchId, unitNumber, scoreA, scoreB);
-      } else if (sport === 'tennis') {
-        updateTennisSet(matchId, unitNumber, scoreA, scoreB);
-      } else if (sport === 'table_tennis') {
-        updateTableTennisGame(matchId, unitNumber, scoreA, scoreB);
-      } else {
-        updatePickleballGame(matchId, unitNumber, scoreA, scoreB);
-      }
+      updateMatchUnitBySport(sport, matchId, unitNumber, scoreA, scoreB);
 
       // Read the updated units once instead of mirroring state by hand.
-      const freshUnits: any[] =
-        sport === 'badminton' ? getBadmintonGames(matchId)
-        : sport === 'tennis' ? getTennisSets(matchId)
-        : sport === 'table_tennis' ? getTableTennisGames(matchId)
-        : getPickleballGames(matchId);
+      const freshUnits = getMatchUnitsBySport(sport, matchId);
       setMatchUnits(tournamentId, matchId, freshUnits as any);
 
       // Recalculate match state
@@ -163,15 +122,7 @@ export function useMatches(tournamentId: number, sport: SportType, stage: PoolSt
         winnerId = winner === 'a' ? currentMatch.participantAId : winner === 'b' ? currentMatch.participantBId : null;
       }
 
-      if (sport === 'badminton') {
-        updateBadmintonMatchStatus(matchId, newStatus, winnerId);
-      } else if (sport === 'tennis') {
-        updateTennisMatchStatus(matchId, newStatus, winnerId);
-      } else if (sport === 'table_tennis') {
-        updateTableTennisMatchStatus(matchId, newStatus, winnerId);
-      } else {
-        updatePickleballMatchStatus(matchId, newStatus, winnerId);
-      }
+      updateMatchStatusBySport(sport, matchId, newStatus, winnerId);
 
       // Handle knockout progression — advance on completion, retract when the
       // upstream winner changes (including to no winner).
